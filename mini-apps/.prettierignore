@@ -1,0 +1,10 @@
+AGENTS.md
+pnpm-lock.yaml
+packages/wand/profile.schema.json
+apps/products/src/data/myfate-knowledge.json
+dist/
+.next/
+.wand/
+next-env.d.ts
+playwright-report/
+test-results/

@@ -1,0 +1,152 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomBytes, randomUUID } from "node:crypto";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
+
+const release = resolve(process.env.WAND_TEST_RELEASE_DIR ?? ".wand/release");
+const archive = (await readdir(release)).find((f) =>
+  /^wand-mini-app-starter-[\d.]+-beta\.\d+\.tgz$/.test(f),
+);
+if (!archive) throw new Error("Pack a beta starter first.");
+const directory = await mkdtemp(join(tmpdir(), "wand-docker-"));
+const name = "wand-test-" + randomUUID();
+const token = randomBytes(32).toString("base64url");
+const identities = [
+  {
+    id: "verification",
+    token,
+    permissions: ["pickup:read", "pickup:select", "pickup:reschedule"],
+  },
+];
+const docker = (...args) =>
+  execFileSync("docker", args, {
+    encoding: "utf8",
+    env: { ...process.env, WAND_LUNCH_IDENTITIES: JSON.stringify(identities) },
+  }).trim();
+async function connect(origin) {
+  let last;
+  for (let i = 0; i < 60; i++) {
+    const client = new Client({
+      name: "deployed-starter-check",
+      version: "1.0.0",
+    });
+    try {
+      const profile = await fetch(new URL("/api/profile", origin), {
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!profile.ok) throw new Error("Product server is starting.");
+      await client.connect(
+        new StreamableHTTPClientTransport(new URL("/api/mcp", origin), {
+          requestInit: { headers: { authorization: "Bearer " + token } },
+        }),
+      );
+      return client;
+    } catch (e) {
+      last = e;
+      await client.close();
+      await wait(1000);
+    }
+  }
+  throw last;
+}
+const call = async (client, name, args = {}) => {
+  const result = await client.callTool({ name, arguments: args });
+  assert.ok(!result.isError, name);
+  return result.structuredContent;
+};
+let built = false,
+  volume = false,
+  container = false;
+try {
+  execFileSync("tar", [
+    "-xzf",
+    join(release, archive),
+    "-C",
+    directory,
+    "--strip-components=1",
+  ]);
+  execFileSync("docker", ["build", "-t", name, directory], {
+    stdio: "inherit",
+  });
+  built = true;
+  docker("volume", "create", name);
+  volume = true;
+  docker(
+    "run",
+    "-d",
+    "--name",
+    name,
+    "-p",
+    "127.0.0.1::3000",
+    "--env",
+    "WAND_LUNCH_IDENTITIES",
+    "--mount",
+    `source=${name},target=/data`,
+    name,
+  );
+  container = true;
+  const deployedClient = () => {
+    const address = docker("port", name, "3000/tcp");
+    assert.match(address, /^127\.0\.0\.1:\d+$/);
+    return connect("http://" + address);
+  };
+  const first = await deployedClient();
+  let receipt;
+  try {
+    const starting = await call(first, "open_pickups");
+    const reservationId = starting.reservations[1].id;
+    const selected = await call(first, "select_pickup", {
+      reservationId,
+      revision: starting.revision,
+      operationId: randomUUID(),
+    });
+    receipt = await call(first, "reschedule_pickup", {
+      reservationId,
+      revision: selected.revision,
+      operationId: randomUUID(),
+      time: "13:00",
+    });
+    assert.equal(receipt.reservations[0].time, starting.reservations[0].time);
+    assert.equal(receipt.reservations[1].time, "13:00");
+  } finally {
+    await first.close();
+  }
+  console.log("The deployed server committed the selected pickup change.");
+  docker("restart", name);
+  const resumed = await deployedClient();
+  try {
+    assert.deepEqual(await call(resumed, "open_pickups"), receipt);
+  } finally {
+    await resumed.close();
+  }
+  console.log(
+    "The released starter installed, served authenticated MCP and resumed both pickups after a container restart.",
+  );
+} catch (error) {
+  if (container)
+    console.error(
+      docker("logs", "--tail", "30", name).replaceAll(token, "[redacted]"),
+    );
+  throw error;
+} finally {
+  try {
+    if (container) docker("rm", "-f", name);
+  } finally {
+    try {
+      if (volume) docker("volume", "rm", name);
+    } finally {
+      try {
+        if (built) docker("image", "rm", name);
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    }
+  }
+}

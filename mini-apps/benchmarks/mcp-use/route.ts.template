@@ -1,0 +1,119 @@
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { MCPServer } from "mcp-use";
+import { z } from "zod";
+import { createLunchAuthenticator } from "../../../src/server/auth.ts";
+import { previewOrigin } from "../../../src/server/app.ts";
+import {
+  pickupActions,
+  pickupEdit,
+  pickupState,
+  scheduleEdit,
+} from "../../../src/pickup/contract.ts";
+import { PickupError, PickupStore } from "../../../src/pickup/store.ts";
+import type { PickupState } from "../../../src/pickup/contract.ts";
+
+export const runtime = "nodejs";
+const authenticate = createLunchAuthenticator(
+  process.env.WAND_LUNCH_IDENTITIES ?? "[]",
+);
+const store = new PickupStore(
+  resolve(
+    /* turbopackIgnore: true */ process.env.WAND_LUNCH_DB ??
+      ".wand/lunch.sqlite",
+  ),
+);
+const uri = "ui://example.lunch/pickups.html";
+const mimeType = "text/html;profile=mcp-app";
+
+async function handle(request: Request) {
+  const origin = request.headers.get("origin");
+  if (origin && origin !== previewOrigin().origin)
+    return new Response(null, { status: 403 });
+  const actor = authenticate(request);
+  if (!actor)
+    return new Response(null, {
+      status: 401,
+      headers: { "WWW-Authenticate": "Bearer" },
+    });
+  const server = new MCPServer({
+    name: "example.lunch",
+    version: "0.1.0",
+    basePath: "/api/mcp",
+    logging: { enabled: false },
+  });
+  server.resource(
+    { name: "pickups", uri, mimeType, title: "Pickup reservations" },
+    async () => ({
+      contents: [
+        {
+          uri,
+          mimeType,
+          text: await readFile(resolve(".wand/pickups/index.html"), "utf8"),
+        },
+      ],
+    }),
+  );
+  const invoke = (permission: string, operation: () => PickupState) => {
+    try {
+      if (!actor.permissions.includes(permission))
+        throw new PickupError("You are not authorized to perform this action.");
+      const data = pickupState.parse(operation());
+      const text = data.reservations
+        .map(
+          (r) =>
+            `${r.label}: ${r.time}${r.id === data.selectedId ? " (selected)" : ""}`,
+        )
+        .join("\n");
+      return {
+        structuredContent: data,
+        content: [{ type: "text" as const, text }],
+      };
+    } catch (error) {
+      return {
+        isError: true,
+        content: [
+          {
+            type: "text" as const,
+            text:
+              error instanceof PickupError
+                ? error.message
+                : "The pickup action could not be completed.",
+          },
+        ],
+      };
+    }
+  };
+  server.tool(
+    {
+      name: pickupActions.open,
+      inputSchema: z.strictObject({}),
+      outputSchema: pickupState,
+      description: "Open your lunch reservations.",
+      annotations: { readOnlyHint: true },
+      _meta: { ui: { resourceUri: uri } },
+    },
+    async () => invoke("pickup:read", () => store.read(actor.id)),
+  );
+  server.tool(
+    {
+      name: pickupActions.select,
+      inputSchema: pickupEdit,
+      outputSchema: pickupState,
+      description: "Select your reservation by ID.",
+    },
+    async (args) => invoke("pickup:select", () => store.change(actor.id, args)),
+  );
+  server.tool(
+    {
+      name: pickupActions.reschedule,
+      inputSchema: scheduleEdit,
+      outputSchema: pickupState,
+      description: "Change the selected pickup time.",
+    },
+    async (args) =>
+      invoke("pickup:reschedule", () => store.change(actor.id, args)),
+  );
+  return server.fetch(request);
+}
+export { handle as GET, handle as POST, handle as DELETE };

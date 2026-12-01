@@ -1,0 +1,74 @@
+:root {
+  color-scheme: light dark;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+  color: light-dark(#172b23, #e9f3ec);
+  background: light-dark(#f7fbf7, #17231c);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+main {
+  padding: 20px;
+}
+h1 {
+  font-size: 1.25rem;
+  margin: 0;
+}
+p {
+  margin: 0;
+}
+header p,
+small,
+.revision {
+  color: light-dark(#496559, #b2c9bd);
+}
+.cart-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid light-dark(#d4e2d8, #3b5144);
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+button {
+  font: inherit;
+  color: inherit;
+  border: 1px solid light-dark(#86a795, #698b77);
+  border-radius: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  background: transparent;
+}
+button:enabled {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.55;
+}
+input {
+  width: 20px;
+  height: 20px;
+  accent-color: #28704c;
+}
+.total {
+  border-bottom: 0;
+}
+.total strong {
+  font-size: 1.3rem;
+}
+.revision {
+  font-size: 0.85rem;
+}
+[role="alert"] {
+  margin-top: 8px;
+}

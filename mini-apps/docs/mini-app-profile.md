@@ -1,0 +1,13 @@
+# Mini app profile 0.1
+
+The [JSON Schema](../packages/wand/profile.schema.json) defines the portable manifest. The app SDK derives the manifest from the same definition it uses to register actions and views. Implementations can validate the manifest with a JSON Schema 2020-12 validator.
+
+An app has an identity and version, named actions and views, and named entry points. Action input and output schemas describe JSON objects. Each entry points to its launch action and view and lists the actions used by its task. Launch actions are unique across entries. A resume action belongs to the entry, is read only, and requires no transaction approval.
+
+The server owns durable state. In profile 0.1, the output of the resume action is the shared projection that the view and agent may read. The backend authenticates the actor and enforces access to that state. A host can route each view's calls to the actions declared for its task. An action that declares required approval stays blocked until an adapter can verify approval for the exact operation.
+
+The first adapter uses MCP Apps. It attaches a standard UI resource to each launch tool and returns a text result alongside validated structured data. Clients that only support tools can use that text result. A host that renders the view supplies sandboxing and a bridge for tool calls.
+
+Independent validators can run the JSON files distributed under `fixtures/`. The `valid.json` manifest passes both stages. `invalid-empty-entries.json` fails JSON Schema validation. `invalid-view-reference.json` passes JSON Schema validation and fails the entry-to-view reference check. [Conformance fixtures](../packages/wand/fixtures)
+
+The SDK preserves a committed write's validated result if formatting its summary fails and supplies its JSON representation to text-only clients. Backends own operation identity and receipt storage. [Schema tests](../packages/wand/test/profile.test.mjs) · [Consumer tests](../tests/lunch.spec.ts)

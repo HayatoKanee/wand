@@ -1,0 +1,106 @@
+:root {
+  color-scheme: light dark;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+main {
+  padding: 1.1rem;
+  background: light-dark(#f7f8f6, #1b231e);
+}
+h1 {
+  margin: 0 0 1rem;
+  font-size: 1.35rem;
+}
+h2 {
+  margin-bottom: 0.2rem;
+}
+p {
+  margin: 0.5rem 0;
+}
+[role="search"] {
+  display: flex;
+  gap: 0.6rem;
+  align-items: end;
+  flex-wrap: wrap;
+}
+label {
+  display: grid;
+  gap: 0.25rem;
+}
+input,
+button {
+  min-height: 42px;
+  font: inherit;
+  padding: 0.35rem 0.7rem;
+}
+button {
+  cursor: pointer;
+}
+dl {
+  display: grid;
+  grid-template-columns: 2rem 1fr;
+  gap: 0.5rem;
+}
+dt {
+  font-weight: 650;
+}
+dd {
+  margin: 0;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+caption {
+  text-align: left;
+  margin: 1rem 0 0.4rem;
+}
+th,
+td {
+  padding: 0.5rem 0.25rem;
+  text-align: left;
+  border-bottom: 1px solid light-dark(#c7d1ca, #405046);
+  overflow-wrap: anywhere;
+}
+th[scope="row"] {
+  font-weight: 500;
+}
+[role="alert"] {
+  color: light-dark(#9f2418, #ffafa5);
+}
+.matches {
+  list-style: none;
+  padding: 0;
+}
+.matches li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid light-dark(#ced5ce, #465148);
+}
+.matches p {
+  color: light-dark(#445449, #c1cec3);
+}
+.link {
+  background: transparent;
+  color: light-dark(#175c3a, #9cd5b4);
+  border: 0;
+  padding: 0.2rem 0;
+  text-align: start;
+  text-decoration: underline;
+}
+article {
+  overflow-x: auto;
+  overflow-wrap: anywhere;
+  margin: 0.8rem 0;
+}
+select {
+  max-width: 100%;
+  min-height: 42px;
+  font: inherit;
+}
