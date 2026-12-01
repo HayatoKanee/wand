@@ -14,7 +14,7 @@ The result: AI becomes a visual narrator, not a chatbot with cards.
 
 ## AI mini apps
 
-The [mini-app framework](mini-apps/README.md) adds typed product capabilities, a shared backend for people and assistants, and interactive MCP Apps views. Its standalone starter includes a lunch cart and authenticated pickup rescheduling.
+Wand's mini-app framework helps product teams build MCP Apps that people and AI assistants use together. The standalone starter lets a person select a lunch reservation in the view and an assistant reschedule it through the same authenticated backend. [Mini-app framework and starter](mini-apps/README.md)
 
 ## Quick Start
 

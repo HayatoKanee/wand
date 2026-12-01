@@ -1,6 +1,6 @@
 # Wand
 
-Wand is an application framework for AI mini apps. A **capability** is something your product can do for a person. In the lunch app, a person can edit a draft cart in a view and ask the assistant for the new total. Both use the same cart on the product's backend.
+Wand is a framework for building **MCP Apps that people and AI assistants use together**. A person can select a lunch reservation in a view, ask the assistant to change its pickup time, and reopen the same reservation later. The product server checks permission and saves each change.
 
 The TypeScript SDK connects your existing services to typed actions and groups them under named entry points. The first integration uses a Next.js backend, React views, and an MCP Apps host. Each entry in profile 0.1 has a view and a text fallback. [Framework direction](AGENTS.md#capabilities-and-workflows)
 

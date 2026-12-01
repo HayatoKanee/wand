@@ -7,6 +7,7 @@ import {
   mkdtemp,
   readFile,
   readdir,
+  rename,
   rm,
   writeFile,
 } from "node:fs/promises";
@@ -243,7 +244,7 @@ try {
         );
         const packagePath = join(consumer, "package.json");
         const manifest = JSON.parse(await readFile(packagePath, "utf8"));
-        manifest.scripts["build:widget"] = "vite build && node build-view.mjs";
+        manifest.scripts["build:widget"] = "node build-view.mjs";
         await writeFile(packagePath, JSON.stringify(manifest, null, 2));
         await cp(
           join(root, "benchmarks/mcp-use/next.config.ts.template"),
@@ -267,6 +268,25 @@ try {
       for (const mode of comparison
         ? ["development"]
         : ["development", "production"]) {
+        if (suite === "lunch" && mode === "production") {
+          // Exercise a view name supplied by the consumer through the installed build command.
+          await rename(
+            join(consumer, "widget/pickups"),
+            join(consumer, "widget/collection-desk"),
+          );
+          const appPath = join(consumer, "src/server/app.ts");
+          const appSource = await readFile(appPath, "utf8");
+          const extended = appSource.replace(
+            '".wand/pickups/index.html"',
+            '".wand/collection-desk/index.html"',
+          );
+          assert.notEqual(
+            extended,
+            appSource,
+            "Expected the starter's pickup view registration",
+          );
+          await writeFile(appPath, extended);
+        }
         seen.clear();
         const port = await freePort();
         const token = () => randomBytes(32).toString("base64url");

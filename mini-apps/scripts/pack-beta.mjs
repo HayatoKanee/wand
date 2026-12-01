@@ -50,7 +50,6 @@ try {
     "widget",
     "tsconfig.json",
     "next.config.ts",
-    "vite.config.ts",
     "Dockerfile",
     ".dockerignore",
     "README.md",

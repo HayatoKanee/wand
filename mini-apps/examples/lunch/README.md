@@ -16,7 +16,9 @@ Open the preview, choose **Manage pickups**, enter the local host token from `.e
 
 ## Extend an app
 
-The pickup workflow lives in `src/pickup` and `widget/pickups`. Its server actions call the same owner-scoped service for a widget or an assistant. The app connects its actions, view, and entry in `src/server/lunch-app.ts`. The preview derives its controls from that definition. Open `/api/profile` to inspect the manifest and tool schemas. Run `pnpm typecheck`, `pnpm test`, and `pnpm build` after editing.
+The pickup workflow lives in `src/pickup` and `widget/pickups`. Its server actions call the same owner-scoped service for a widget or an assistant. The app connects its actions, view, and entry in `src/server/lunch-app.ts`. The preview derives its controls from that definition. Open `/api/profile` to inspect the manifest and tool schemas.
+
+Add a React view at `widget/<name>/index.html` with a module script pointing to the component's entry file. `pnpm build:widget` discovers each immediate view directory and produces `.wand/<name>/index.html` for the corresponding `readHtml` callback. The starter's `widget/index.html` builds to `.wand/widget/index.html`. Run `pnpm typecheck`, `pnpm test`, and `pnpm build` after editing. Reopen `/preview` to exercise the new entry.
 
 A retry with the same operation ID and input returns the original result, including after later changes. Use `open_cart` or `open_pickups` to get the current state. The starter upgrades existing SQLite cart databases in place and can recover receipts for earlier edits. The standalone `AGENTS.md` gives coding agents the setup and verification commands.
 

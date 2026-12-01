@@ -1,4 +1,12 @@
 import { build } from "vite";
+import { viteSingleFile } from "vite-plugin-singlefile";
+
+await build({
+  configFile: false,
+  root: "widget",
+  plugins: [viteSingleFile()],
+  build: { outDir: "../.wand/widget", emptyOutDir: false },
+});
 
 await build({
   configFile: false,

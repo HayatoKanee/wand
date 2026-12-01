@@ -2,6 +2,12 @@
 
 Wand is a framework for AI mini apps. An assistant can invoke a product capability, a person can operate its view, and both can resume the same task on the product server. A coding agent can also author and verify the app in a fresh starter. These roles use different credentials and interfaces.
 
+## Native host interactions
+
+The first release gives product developers a path from a typed action and React view to a working MCP App. An assistant can find two reservations, a person can select one in the view, and the assistant can finish rescheduling it. The Next.js analogy describes the developer experience of defining, building, testing and deploying that app. Expo Exact gives coding agents tools to build and operate standalone cross-platform apps. [MCP Apps overview](https://apps.extensions.modelcontextprotocol.io/api/documents/overview.html) · [Expo Exact](https://github.com/expo/exact)
+
+MCP Apps hosts render sandboxed HTML and advertise the interactions they support. The MYFATE reader can ask a host to open a source link when it advertises `openLinks`, and the view always exposes the citation URL. A native time picker is a proposed extension for a future host. A compatible mobile host could offer its own control, while other hosts use the React picker or the same typed action through text. Each path submits the reservation ID, time and revision to the same product service. A native host integration needs a versioned capability and a passing test on the target platform before it can appear in the support matrix. [MCP Apps host capabilities](https://apps.extensions.modelcontextprotocol.io/api/interfaces/app.McpUiHostCapabilities.html)
+
 ## Names in the beta
 
 Use **Wand** for the project and **AI mini app** for the product a team builds. The published profile calls a place to start an **entry**, a backend operation an **action**, and an interactive surface a **view**. A **capability** describes the outcome in product language. For example, “reschedule a pickup” opens the `pickups` entry and invokes `reschedule_pickup` for a selected reservation. The MCP adapter maps an action to a tool and a view to a UI resource. [Profile 0.1](mini-app-profile.md) · [MCP Apps overview](https://apps.extensions.modelcontextprotocol.io/api/documents/overview.html)

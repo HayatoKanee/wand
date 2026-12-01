@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:widget": "vite build && vite build --mode pickups",
+    "build:widget": "wand-build-views",
     "dev": "pnpm build:widget && next dev --hostname 127.0.0.1 --port 3000",
     "build": "pnpm build:widget && next build",
     "start": "next start --hostname 127.0.0.1",

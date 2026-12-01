@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "knowledge:sync": "node scripts/import-knowledge.ts",
-    "build:widget": "vite build --mode myfate && vite build --mode jjskin",
+    "build:widget": "wand-build-views",
     "dev": "pnpm build:widget && next dev --hostname 127.0.0.1 --port 3100",
     "build": "pnpm build:widget && next build",
     "start": "next start --hostname 127.0.0.1",

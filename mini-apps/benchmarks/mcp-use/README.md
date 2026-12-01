@@ -8,11 +8,11 @@ The timer runs from clean consumer setup through the first passing browser test 
 
 ## Recorded run
 
-On December 1, 2026, both adapters passed the same selection, rescheduling, reopening and authorization checks. Wand ran first on the same Mac with a warm pnpm store. A single run does not establish a performance ranking.
+On December 1, 2026, both adapters passed the same selection, rescheduling, reopening and authorization checks. Wand ran first on the same Mac with a warm pnpm store. The timings and line counts below describe that revision. [Measured source](https://github.com/HayatoKanee/wand/tree/9f7c6b7505b95bbd8d957955b0176fa6d9f93477/mini-apps/benchmarks/mcp-use)
 
 | Integration     | Clean install to passing test | Product and host integration code in this example                                                       |
 | --------------- | ----------------------------: | ------------------------------------------------------------------------------------------------------- |
 | Wand            |                        53.5 s | 75 nonblank lines declare the pickup feature. The existing 11-line MCP route handles it with no edits.  |
 | mcp-use 2.12.10 |                        62.1 s | 108 nonblank lines in the pickup route, 14 in the equivalent Vite view build, and 5 in the Next config. |
 
-The counts include imports and formatting, and exclude the shared domain service, React UI and test. The mcp-use baseline implements pickup only and uses the shared host profile. Its own standard scaffold could change the amount of glue required. [Wand feature](../../examples/lunch/src/pickup/feature.ts) · [mcp-use route](route.ts.template) · [Shared test](../../tests/lunch.spec.ts)
+The counts include imports and formatting, and exclude the shared domain service, React UI and test. Today Wand discovers views by directory. The mcp-use comparison builds both cart and pickup views in its 21-line build script. Its own standard scaffold could change the amount of glue required. [Wand feature](../../examples/lunch/src/pickup/feature.ts) · [mcp-use route](route.ts.template) · [View build](build-view.mjs) · [Shared test](../../tests/lunch.spec.ts)

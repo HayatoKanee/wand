@@ -4,6 +4,8 @@ Wand is an application framework for AI mini apps. A product developer defines *
 
 Use **Wand** as the working name. **Wand.js** is an option for the public framework name.
 
+Position the first release as a framework for building MCP Apps that people and AI assistants use together. The baseline uses the host's sandboxed HTML view and text tools. A future mobile or desktop host can offer a native control for an existing action. The backend owns the same validation, permission checks and saved result for every presentation. [Native host direction](docs/framework-design.md#native-host-interactions)
+
 ## Start here
 
 **Building a product with Wand?** Follow the [starter guide](examples/lunch/README.md) and its [app-author instructions](examples/lunch/AGENTS.md). They travel with the installable starter. Use the pickup workflow as a working example when you add a capability.
