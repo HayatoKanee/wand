@@ -122,4 +122,4 @@ function Pickups() {
     </main>
   );
 }
-createRoot(document.getElementById("pickups")!).render(<Pickups />);
+createRoot(document.getElementById("root")!).render(<Pickups />);

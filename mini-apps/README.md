@@ -4,6 +4,8 @@ Wand is an application framework for AI mini apps. A **capability** is something
 
 The TypeScript SDK connects your existing services to typed actions and groups them under named entry points. The first integration uses a Next.js backend, React views, and an MCP Apps host. Each entry in profile 0.1 has a view and a text fallback. [Framework direction](AGENTS.md#capabilities-and-workflows)
 
+We welcome product developers, host implementers and coding-agent users. Start with one of the contributions below or read how Expo Exact, Next.js and MCP Apps inform the design. [Framework design references](docs/framework-design.md)
+
 ## Install the standalone beta
 
 The GitHub prerelease distributes the SDK tarball, a starter containing that exact tarball, and `SHA256SUMS`. Download the two archives and the checksum file from the same release. Run `sha256sum --check SHA256SUMS` (or `shasum -a 256 -c SHA256SUMS` on macOS), extract the starter, and follow its README. The starter includes both authenticated workflows, a lockfile, and a deployment container. [Mini-app prereleases](https://github.com/HayatoKanee/wand/releases) · [Starter instructions](examples/lunch/README.md)
@@ -64,3 +66,11 @@ node scripts/test-container.mjs
 ```
 
 The browser suite packs the SDK and installs its tarball into clean copies of the lunch and product apps. It checks the widget and text-only MCP paths against Next.js development and production servers, with separate test credentials and SQLite databases. JJSKIN tests use a local Developer API fixture, and MYFATE tests use the published-content snapshot. Run `pnpm schema` after changing the profile shape.
+
+## Join the project
+
+- **Build a mini app.** Pick one reversible action from your product. Connect it to an entry in the starter, try it through the view and the assistant, and share your first point of friction, host version and the test result. A small public example or a description using fabricated data is enough. [Starter](examples/lunch/README.md)
+- **Try the open profile in Rust.** Run the three published fixtures with an independent validator. Include which ones pass JSON Schema and which ones pass the reference checks. This can be done without knowing React or changing the SDK. [Fixture expectations](docs/mini-app-profile.md)
+- **Try another host.** Connect the starter's MCP endpoint, open the pickup view, select Rice lunch, reschedule it, and reopen both reservations. File the host and version, expected result, actual result and the smallest reproducible example. [Report an issue](https://github.com/HayatoKanee/wand/issues/new)
+
+To contribute code from a repository checkout, run the mini-app commands in this directory. Open a focused PR with a regression test and the commands you ran. Keep production data and access tokens private. [Private security reports](SECURITY.md)

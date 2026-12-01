@@ -81,6 +81,8 @@ Make it straightforward to define, run, inspect, and publish an app. Give develo
 
 Provide a local dev loop that exercises the app in a test host and shows which actions ran, who initiated them, and how state changed.
 
+Support coding agents as app authors. The standalone starter carries its own `AGENTS.md`. An author can inspect the generated JSON manifest, run a scoped test and verify a workflow from the same checkout a human uses. Keep app authoring in TypeScript and React for the first integration. Use the published fixtures to evaluate implementations in other languages, including Rust. [Framework design references](docs/framework-design.md)
+
 ## Engineering standards
 
 Build Wand as a maintained framework from the first release. Keep the first release to one supported host and backend integration, with documented support and the same quality bar as later releases.

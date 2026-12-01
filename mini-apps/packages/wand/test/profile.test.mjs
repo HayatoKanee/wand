@@ -65,7 +65,9 @@ test("a committed write keeps its structured receipt when the summary fails", as
       { id: "owner", permissions: ["draft:write"] },
       {},
     );
-    assert.deepEqual(result, { data: { revision: 1 }, text: '{"revision":1}' });
+    assert.deepEqual(result.data, { revision: 1 });
+    assert.match(result.text, /change was saved/i);
+    assert.doesNotMatch(result.text, /revision/);
     assert.equal(writes, 1);
   }
 });

@@ -1,4 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
+import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import {
   cp,
@@ -186,6 +187,30 @@ try {
           consumer,
         );
         await pnpm(["setup"], consumer);
+        const git = (...args) =>
+          execFileSync("git", args, { cwd: consumer, encoding: "utf8" }).trim();
+        git("init", "--quiet");
+        assert.equal(
+          git(
+            "check-ignore",
+            "--no-index",
+            ".env.local",
+            ".wand/lunch.sqlite",
+            "custom.sqlite-wal",
+          ),
+          ".env.local\n.wand/lunch.sqlite\ncustom.sqlite-wal",
+        );
+        assert.equal(
+          git(
+            "ls-files",
+            "--others",
+            "--exclude-standard",
+            "--",
+            "AGENTS.md",
+            "vendor",
+          ),
+          `AGENTS.md\nvendor/${tarball}`,
+        );
       } else {
         await cp(join(root, source), consumer, {
           recursive: true,
@@ -207,6 +232,14 @@ try {
       }
 
       if (suite === "mcp-use") {
+        await cp(
+          join(root, "benchmarks/mcp-use/build-view.mjs"),
+          join(consumer, "build-view.mjs"),
+        );
+        const packagePath = join(consumer, "package.json");
+        const manifest = JSON.parse(await readFile(packagePath, "utf8"));
+        manifest.scripts["build:widget"] = "vite build && node build-view.mjs";
+        await writeFile(packagePath, JSON.stringify(manifest, null, 2));
         await cp(
           join(root, "benchmarks/mcp-use/next.config.ts.template"),
           join(consumer, "next.config.ts"),

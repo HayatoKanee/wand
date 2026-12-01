@@ -21,6 +21,7 @@ export class SqliteCartStore {
       database.exec(`
         PRAGMA busy_timeout = 5000;
         PRAGMA journal_mode = WAL;
+        BEGIN IMMEDIATE;
         CREATE TABLE IF NOT EXISTS carts (
           owner TEXT PRIMARY KEY NOT NULL,
           portions INTEGER NOT NULL CHECK (portions > 0),
@@ -31,9 +32,16 @@ export class SqliteCartStore {
           owner TEXT NOT NULL,
           operation TEXT NOT NULL,
           input TEXT NOT NULL,
+          result_revision INTEGER CHECK (result_revision >= 0),
           PRIMARY KEY (owner, operation)
         ) STRICT;
       `);
+      const columns = database.prepare("PRAGMA table_info(cart_edits)").all();
+      if (!columns.some((column) => column.name === "result_revision"))
+        database.exec(
+          "ALTER TABLE cart_edits ADD COLUMN result_revision INTEGER CHECK (result_revision >= 0)",
+        );
+      database.exec("COMMIT");
     } catch (error) {
       database.close();
       throw error;
@@ -62,9 +70,15 @@ export class SqliteCartStore {
     database.exec("BEGIN IMMEDIATE");
     try {
       const current = this.read(owner);
+      // For legacy rows the next accepted edit starts at the revision this one returned.
       const previous = database
         .prepare(
-          "SELECT input FROM cart_edits WHERE owner = ? AND operation = ?",
+          `SELECT edit.input, COALESCE(edit.result_revision, (
+             SELECT json_extract(later.input, '$[0]') FROM cart_edits AS later
+             WHERE later.owner = edit.owner AND later.rowid > edit.rowid
+             ORDER BY later.rowid LIMIT 1
+           )) AS result_revision FROM cart_edits AS edit
+           WHERE edit.owner = ? AND edit.operation = ?`,
         )
         .get(owner, edit.operationId);
       if (previous && previous.input !== input) {
@@ -72,8 +86,14 @@ export class SqliteCartStore {
           "This operation ID has already been used for a different edit.",
         );
       }
-      const next = previous ? current : editDraft(current, edit);
-      if (next !== current) {
+      const next = previous
+        ? {
+            portions: edit.portions,
+            drink: edit.drink,
+            revision: Number(previous.result_revision ?? current.revision),
+          }
+        : editDraft(current, edit);
+      if (!previous && next !== current) {
         database
           .prepare(
             `
@@ -87,9 +107,9 @@ export class SqliteCartStore {
       if (!previous) {
         database
           .prepare(
-            "INSERT INTO cart_edits (owner, operation, input) VALUES (?, ?, ?)",
+            "INSERT INTO cart_edits (owner, operation, input, result_revision) VALUES (?, ?, ?, ?)",
           )
-          .run(owner, edit.operationId, input);
+          .run(owner, edit.operationId, input, next.revision);
       }
       database.exec("COMMIT");
       return next;

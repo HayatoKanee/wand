@@ -10,4 +10,4 @@ The first adapter uses MCP Apps. It attaches a standard UI resource to each laun
 
 Independent validators can run the JSON files distributed under `fixtures/`. The `valid.json` manifest passes both stages. `invalid-empty-entries.json` fails JSON Schema validation. `invalid-view-reference.json` passes JSON Schema validation and fails the entry-to-view reference check. [Conformance fixtures](../packages/wand/fixtures)
 
-The SDK preserves a committed write's validated result if formatting its summary fails and supplies its JSON representation to text-only clients. Backends own operation identity and receipt storage. [Schema tests](../packages/wand/test/profile.test.mjs) · [Consumer tests](../tests/lunch.spec.ts)
+The SDK preserves a committed write's validated result if formatting its summary fails. A text-only client receives a confirmation and can reopen the task. The fallback keeps structured fields out of the transcript. Backends own operation identity and receipt storage. [Schema tests](../packages/wand/test/profile.test.mjs) · [Consumer tests](../tests/lunch.spec.ts)

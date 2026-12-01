@@ -18,6 +18,8 @@ Open the preview, choose **Manage pickups**, enter the local host token from `.e
 
 The pickup workflow lives in `src/pickup` and `widget/pickups`. Its server actions call the same owner-scoped service for a widget or an assistant. The app connects its actions, view, and entry in `src/server/lunch-app.ts`. The preview derives its controls from that definition. Open `/api/profile` to inspect the manifest and tool schemas. Run `pnpm typecheck`, `pnpm test`, and `pnpm build` after editing.
 
+A retry with the same operation ID and input returns the original result, including after later changes. Use `open_cart` or `open_pickups` to get the current state. The starter upgrades existing SQLite cart databases in place and can recover receipts for earlier edits. The standalone `AGENTS.md` gives coding agents the setup and verification commands.
+
 ## Deploy the product server
 
 Build the container from the unpacked release. Give the server a persistent SQLite volume and set `WAND_LUNCH_IDENTITIES` in the deployment's secret store to an array of objects with `id`, a random 32-byte base64url `token`, and the permissions your account needs. The local setup shows the format. The server reads this configuration at startup. The team can replace the example authenticator in `app/api/mcp/route.ts` with its identity provider.

@@ -54,10 +54,12 @@ try {
     "Dockerfile",
     ".dockerignore",
     "README.md",
+    "AGENTS.md",
   ]) {
     await cp(join(lunch, name), join(starter, name), { recursive: true });
   }
   await cp(join(root, "LICENSE"), join(starter, "LICENSE"));
+  await cp(join(root, ".gitignore"), join(starter, ".gitignore"));
   await mkdir(join(starter, "scripts"));
   await cp(
     join(root, "scripts/setup-local.mjs"),

@@ -77,7 +77,10 @@ export function defineAction<
         return { data, text };
       } catch (error) {
         if (effect === "read") throw error;
-        return { data, text: JSON.stringify(data) };
+        return {
+          data,
+          text: "The change was saved. Reopen the task for its current state.",
+        };
       }
     },
   };

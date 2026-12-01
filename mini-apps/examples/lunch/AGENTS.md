@@ -1,0 +1,7 @@
+# Building this mini app
+
+Use Node 24 and the pnpm version in `package.json`. Run `pnpm install --frozen-lockfile --ignore-scripts`, `pnpm setup`, then `pnpm dev` in the extracted starter. `.env.local` holds a local test credential. Keep it out of logs, transcripts and commits.
+
+Start a change in `src/`. Define the service and its permission checks, bind it to typed actions, and register the entry and view in `src/server/lunch-app.ts`. The pickup example uses the same authenticated service from the assistant and the widget. The server derives the account from the request. Each write includes the revision the user saw and an operation ID that stays the same across retries.
+
+With the dev server running, `curl -fsS http://127.0.0.1:3000/api/profile` returns the generated JSON manifest. Inspect the entry, launch action, allowed actions and schemas. Run `pnpm typecheck`, `pnpm test` and `pnpm build`. Open `/preview` to verify the human interaction and the corresponding assistant action. Check that the other account and a read-only user cannot make the edit. A person reviews changes to permissions, data visibility and release settings.

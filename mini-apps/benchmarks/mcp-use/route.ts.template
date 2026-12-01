@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { MCPServer } from "mcp-use";
+import { MCPServer, registerViews } from "mcp-use";
 import { z } from "zod";
 import { createLunchAuthenticator } from "../../../src/server/auth.ts";
 import { previewOrigin } from "../../../src/server/app.ts";
@@ -23,8 +23,10 @@ const store = new PickupStore(
       ".wand/lunch.sqlite",
   ),
 );
-const uri = "ui://example.lunch/pickups.html";
-const mimeType = "text/html;profile=mcp-app";
+const [js, css] = await Promise.all([
+  readFile(resolve(".wand/mcp-use-pickups/index.js"), "utf8"),
+  readFile(resolve(".wand/mcp-use-pickups/style.css"), "utf8"),
+]);
 
 async function handle(request: Request) {
   const origin = request.headers.get("origin");
@@ -42,18 +44,7 @@ async function handle(request: Request) {
     basePath: "/api/mcp",
     logging: { enabled: false },
   });
-  server.resource(
-    { name: "pickups", uri, mimeType, title: "Pickup reservations" },
-    async () => ({
-      contents: [
-        {
-          uri,
-          mimeType,
-          text: await readFile(resolve(".wand/pickups/index.html"), "utf8"),
-        },
-      ],
-    }),
-  );
+  server[registerViews]({ pickups: { kind: "inline", js, css } });
   const invoke = (permission: string, operation: () => PickupState) => {
     try {
       if (!actor.permissions.includes(permission))
@@ -91,7 +82,7 @@ async function handle(request: Request) {
       outputSchema: pickupState,
       description: "Open your lunch reservations.",
       annotations: { readOnlyHint: true },
-      _meta: { ui: { resourceUri: uri } },
+      view: { name: "pickups" },
     },
     async () => invoke("pickup:read", () => store.read(actor.id)),
   );
