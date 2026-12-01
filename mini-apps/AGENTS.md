@@ -4,6 +4,19 @@ Wand is an application framework for AI mini apps. A product developer defines *
 
 Use **Wand** as the working name. **Wand.js** is an option for the public framework name.
 
+## Start here
+
+**Building a product with Wand?** Follow the [starter guide](examples/lunch/README.md) and its [app-author instructions](examples/lunch/AGENTS.md). They travel with the installable starter. Use the pickup workflow as a working example when you add a capability.
+
+**Working on the framework?** Run commands from the directory containing this file. In the public repository this is `mini-apps/`. Use Node 24 and the pnpm version in [package.json](package.json). Start with `pnpm install --frozen-lockfile --ignore-scripts` and `pnpm --filter @wand/sdk build`.
+
+| When changing | Start with | First check |
+| --- | --- | --- |
+| Manifest fields, entry references or tool schemas | [Profile rules](docs/mini-app-profile.md), [schema source](packages/wand/src/profile.ts) and [app definition](packages/wand/src/index.ts) | Edit the source and fixtures, run `pnpm schema` for a schema change, then `pnpm --filter @wand/sdk test`. |
+| MCP dispatch or the boundary between a host and a view | [MCP adapter](packages/wand/src/mcp.ts), [host bridge](packages/wand/src/preview.ts) and [sandbox](packages/wand/src/preview-sandbox.ts) | Run the SDK tests, then `pnpm test:e2e` for the widget and text-only paths. |
+| A product workflow | [Pickup service and actions](examples/lunch/src/pickup), [MYFATE and JJSKIN services](apps/products/src/server) | Run `pnpm --filter @wand/lunch test` or `pnpm --filter @wand/products test` for the app you changed. |
+| What an external team installs | [Release packer](scripts/pack-beta.mjs) and [clean-consumer tests](scripts/verify-package.mjs) | `pnpm beta:pack` creates the archives. Run `pnpm test:e2e` to install and exercise a fresh copy. |
+
 ## Product model
 
 The experience is `human ↔ AI host ↔ app server`. An app can have several named entry points and views. A person can ask the assistant to discover and open a task, make a choice directly in its view, then ask the assistant to continue.
@@ -81,6 +94,8 @@ Make it straightforward to define, run, inspect, and publish an app. Give develo
 
 Provide a local dev loop that exercises the app in a test host and shows which actions ran, who initiated them, and how state changed.
 
+For interactive changes, run `pnpm setup` followed by `pnpm dev`. Open `/preview`, perform the task as a person, continue it as the assistant and reopen it. Assert the saved result and an unaffected resource. Wait for visible state or a protocol response in the test. Keep a fresh database and credentials for each case. The [browser tests](tests/lunch.spec.ts) show the same procedure against a packed release.
+
 Support coding agents as app authors. The standalone starter carries its own `AGENTS.md`. An author can inspect the generated JSON manifest, run a scoped test and verify a workflow from the same checkout a human uses. Keep app authoring in TypeScript and React for the first integration. Use the published fixtures to evaluate implementations in other languages, including Rust. [Framework design references](docs/framework-design.md)
 
 ## Engineering standards
@@ -91,6 +106,8 @@ Build Wand as a maintained framework from the first release. Keep the first rele
 - Treat the open profile, exported APIs, tool schemas, and persisted state as versioned contracts. Record decisions that change these contracts or security boundaries. Ship migration guidance for breaking changes.
 - Require review and passing CI for the revision being merged. Run type checks, lint, unit tests, and protocol integration tests. Test the built package in a clean consumer app in both development and production modes. Add regression tests for behavior fixes.
 - Publish from reviewed revisions through protected CI. Use an opt-in prerelease channel, check the package to be published, and verify the supported host before a stable release. Publish the supported versions and a private vulnerability reporting route.
+
+Before merging, check `pnpm lint`, `pnpm typecheck` and `pnpm test`. Install the test browser with `pnpm exec playwright install chromium` and use `pnpm test:e2e` for changes to a public workflow or package boundary. A release also runs `node scripts/test-container.mjs` against the archives from `pnpm beta:pack`. State the commit, host, user-visible result and any unverified part in the PR. For contributor friction, record the smallest repeatable case with synthetic inputs. [How to contribute](README.md#join-the-project)
 
 ## Security
 

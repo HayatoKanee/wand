@@ -55,6 +55,7 @@ try {
     ".dockerignore",
     "README.md",
     "AGENTS.md",
+    "CLAUDE.md",
   ]) {
     await cp(join(lunch, name), join(starter, name), { recursive: true });
   }

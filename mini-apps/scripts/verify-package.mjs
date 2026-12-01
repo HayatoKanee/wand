@@ -207,9 +207,14 @@ try {
             "--exclude-standard",
             "--",
             "AGENTS.md",
+            "CLAUDE.md",
             "vendor",
           ),
-          `AGENTS.md\nvendor/${tarball}`,
+          `AGENTS.md\nCLAUDE.md\nvendor/${tarball}`,
+        );
+        assert.equal(
+          (await readFile(join(consumer, "CLAUDE.md"), "utf8")).trim(),
+          "@AGENTS.md",
         );
       } else {
         await cp(join(root, source), consumer, {
