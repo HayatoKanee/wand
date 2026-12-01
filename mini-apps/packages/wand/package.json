@@ -1,0 +1,78 @@
+{
+  "name": "@wand/sdk",
+  "version": "0.1.0-beta.1",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "wand-build-views": "./bin/build-views.mjs"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "fixtures",
+    "profile.schema.json",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./mcp": {
+      "types": "./dist/mcp.d.ts",
+      "import": "./dist/mcp.js"
+    },
+    "./bearer": {
+      "types": "./dist/bearer.d.ts",
+      "import": "./dist/bearer.js"
+    },
+    "./preview": {
+      "types": "./dist/preview.d.ts",
+      "import": "./dist/preview.js"
+    },
+    "./preview/sandbox": {
+      "types": "./dist/preview-sandbox.d.ts",
+      "import": "./dist/preview-sandbox.js"
+    },
+    "./profile.schema.json": "./profile.schema.json",
+    "./preview/react": {
+      "types": "./dist/preview-react.d.ts",
+      "import": "./dist/preview-react.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "schema": "pnpm build && node scripts/schema.mjs",
+    "test": "pnpm build && tsc -p test/tsconfig.json && node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "2.4.0",
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0",
+    "@types/react": "19.3.0",
+    "react": "19.3.1",
+    "vite": "8.3.7",
+    "vite-plugin-singlefile": "2.3.4"
+  },
+  "license": "MIT",
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "vite": "^8.3.7",
+    "vite-plugin-singlefile": "^2.3.4"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    },
+    "vite-plugin-singlefile": {
+      "optional": true
+    }
+  }
+}

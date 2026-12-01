@@ -1,0 +1,186 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
+import Ajv2020 from "ajv/dist/2020.js";
+import { z } from "zod";
+import {
+  ActionError,
+  defineAction,
+  defineApp,
+  validateProfile,
+} from "../dist/index.js";
+import { createMcpHandlerForApp } from "../dist/mcp.js";
+
+const input = z.strictObject({});
+const output = z.strictObject({ revision: z.number().int().nonnegative() });
+const read = defineAction({
+  description: "Read a saved draft.",
+  effect: "read",
+  permission: "draft:read",
+  input,
+  output,
+  run: () => ({ revision: 1 }),
+  summarize: ({ revision }) => `Draft revision ${revision}`,
+});
+
+const definition = {
+  id: "example.draft",
+  title: "Draft app",
+  version: "0.1.0",
+  actions: { open: read },
+  views: { draft: { title: "Draft view", readHtml: () => "<p>Draft</p>" } },
+  entries: {
+    draft: {
+      title: "Open draft",
+      launch: "open",
+      resume: "open",
+      view: "draft",
+      actions: ["open"],
+    },
+  },
+};
+
+test("a committed write keeps its structured receipt when the summary fails", async () => {
+  for (const summarize of [
+    () => " ",
+    () => {
+      throw new Error("formatter");
+    },
+  ]) {
+    let writes = 0;
+    const action = defineAction({
+      description: "Save draft",
+      effect: "write",
+      permission: "draft:write",
+      input,
+      output,
+      run: () => ({ revision: ++writes }),
+      summarize,
+    });
+    const result = await action.invoke(
+      { id: "owner", permissions: ["draft:write"] },
+      {},
+    );
+    assert.deepEqual(result.data, { revision: 1 });
+    assert.match(result.text, /change was saved/i);
+    assert.doesNotMatch(result.text, /revision/);
+    assert.equal(writes, 1);
+  }
+});
+
+test("the exported schema independently validates the derived profile", async () => {
+  const schema = JSON.parse(
+    await readFile(new URL("../profile.schema.json", import.meta.url), "utf8"),
+  );
+  const check = new Ajv2020().compile(schema);
+  const { profile } = defineApp(definition);
+  assert.equal(check(profile), true, JSON.stringify(check.errors));
+  assert.equal(check({ ...profile, profileVersion: "9.9" }), false);
+  for (const [name, structural, semantic] of [
+    ["valid", true, true],
+    ["invalid-empty-entries", false, false],
+    ["invalid-view-reference", true, false],
+  ]) {
+    const fixture = JSON.parse(
+      await readFile(
+        new URL(`../fixtures/${name}.json`, import.meta.url),
+        "utf8",
+      ),
+    );
+    assert.equal(check(fixture), structural, name);
+    if (semantic) assert.doesNotThrow(() => validateProfile(fixture));
+    else assert.throws(() => validateProfile(fixture));
+  }
+  assert.equal(profile.entries.draft.fallback, "text");
+  assert.equal(
+    profile.actions.open.outputSchema.properties.revision.type,
+    "integer",
+  );
+});
+
+test("the profile rejects dangling references and write actions used to resume", () => {
+  const { profile } = defineApp(definition);
+  const missing = structuredClone(profile);
+  missing.entries.draft.view = "missing";
+  assert.throws(() => validateProfile(missing), /unknown view/);
+
+  const write = structuredClone(profile);
+  write.actions.open.effect = "write";
+  assert.throws(() => validateProfile(write), /resume through a read action/);
+});
+
+test("action dispatch validates permission, payload and approval before invoking business code", async () => {
+  let calls = 0;
+  const action = defineAction({
+    description: "Update a draft.",
+    effect: "write",
+    permission: "draft:write",
+    input,
+    output,
+    run: () => ({ revision: ++calls }),
+    summarize: ({ revision }) => `Draft revision ${revision}`,
+  });
+  const actor = { id: "author", permissions: ["draft:write"] };
+  await assert.rejects(
+    action.invoke({ id: actor.id, permissions: [] }, {}),
+    ActionError,
+  );
+  await assert.rejects(
+    action.invoke(actor, { owner: "somebody-else" }),
+    /Invalid action input/,
+  );
+  const protectedAction = defineAction({
+    ...action,
+    approval: "required",
+    run: () => ({ revision: ++calls }),
+    summarize: () => "Updated",
+  });
+  await assert.rejects(
+    protectedAction.invoke(actor, {}),
+    /requires verified approval/,
+  );
+  assert.equal(calls, 0);
+  assert.deepEqual(await action.invoke(actor, {}), {
+    data: { revision: 1 },
+    text: "Draft revision 1",
+  });
+});
+
+test("MCP advertises the profile schema and passes wire inputs to Wand", async () => {
+  const open = defineAction({
+    ...read,
+    input: z.strictObject({
+      revision: z.string().regex(/^\d+$/).transform(Number),
+    }),
+    run: (_, { revision }) => ({ revision }),
+    summarize: ({ revision }) => `Draft revision ${revision}`,
+  });
+  const app = defineApp({ ...definition, actions: { open } });
+  const handle = createMcpHandlerForApp(app, {
+    authenticate: () => ({ id: "author", permissions: ["draft:read"] }),
+  });
+  const client = new Client({ name: "wand-schema-test", version: "0.1.0" });
+  try {
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL("https://example.test/mcp"), {
+        fetch: (url, init) => handle(new Request(url, init)),
+      }),
+    );
+    const { tools } = await client.listTools();
+    assert.deepEqual(
+      tools[0].inputSchema,
+      app.profile.actions.open.inputSchema,
+    );
+    const result = await client.callTool({
+      name: "open",
+      arguments: { revision: "2" },
+    });
+    assert.deepEqual(result.structuredContent, { revision: 2 });
+  } finally {
+    await client.close();
+  }
+});

@@ -1,0 +1,135 @@
+# Wand
+
+Wand is an application framework for AI mini apps. A product developer defines **capabilities** that a person and an AI assistant can use together, such as comparing flights or rescheduling a pickup. They can take turns on the same saved task, resume it later, and see how it finished. A mini app can be the product's primary interface or share services and components with an existing app.
+
+Use **Wand** as the working name. **Wand.js** is an option for the public framework name.
+
+Position the first release as a framework for building MCP Apps that people and AI assistants use together. The baseline uses the host's sandboxed HTML view and text tools. A future mobile or desktop host can offer a native control for an existing action. The backend owns the same validation, permission checks and saved result for every presentation. [Native host direction](docs/framework-design.md#native-host-interactions)
+
+## Start here
+
+**Building a product with Wand?** Follow the [starter guide](examples/lunch/README.md) and its [app-author instructions](examples/lunch/AGENTS.md). They travel with the installable starter. Use the pickup workflow as a working example when you add a capability.
+
+**Working on the framework?** Run commands from the directory containing this file. In the public repository this is `mini-apps/`. Use Node 24 and the pnpm version in [package.json](package.json). Start with `pnpm install --frozen-lockfile --ignore-scripts` and `pnpm --filter @wand/sdk build`.
+
+| When changing | Start with | First check |
+| --- | --- | --- |
+| Manifest fields, entry references or tool schemas | [Profile rules](docs/mini-app-profile.md), [schema source](packages/wand/src/profile.ts) and [app definition](packages/wand/src/index.ts) | Edit the source and fixtures, run `pnpm schema` for a schema change, then `pnpm --filter @wand/sdk test`. |
+| MCP dispatch or the boundary between a host and a view | [MCP adapter](packages/wand/src/mcp.ts), [host bridge](packages/wand/src/preview.ts) and [sandbox](packages/wand/src/preview-sandbox.ts) | Run the SDK tests, then `pnpm test:e2e` for the widget and text-only paths. |
+| A product workflow | [Pickup service and actions](examples/lunch/src/pickup), [MYFATE and JJSKIN services](apps/products/src/server) | Run `pnpm --filter @wand/lunch test` or `pnpm --filter @wand/products test` for the app you changed. |
+| What an external team installs | [Release packer](scripts/pack-beta.mjs) and [clean-consumer tests](scripts/verify-package.mjs) | `pnpm beta:pack` creates the archives. Run `pnpm test:e2e` to install and exercise a fresh copy. |
+
+## Product model
+
+The experience is `human ↔ AI host ↔ app server`. An app can have several named entry points and views. A person can ask the assistant to discover and open a task, make a choice directly in its view, then ask the assistant to continue.
+
+- **Wand** owns the open app contract, action dispatch, and conventions for previewing, building, and testing a mini app.
+- **The AI host** runs the conversation and the assistant, renders the developer's view in a sandbox, and mediates its tool calls.
+- **The product server** resolves identity, enforces permissions and business rules, and owns durable task state. The view and assistant each receive the data they need.
+
+### Capabilities and workflows
+
+A capability names an outcome the product offers. Describe when to use it and the inputs and results an agent can rely on. Bind each typed action to the existing service that performs it. A workflow can combine capabilities from several connected apps. Each backend authorizes the calls it receives and issues a retrievable receipt for consequential writes.
+
+Let the task determine when to show a view. A cart total can be a text answer. A traveler comparing Hong Kong to London flights may want a view of the fares and journey times. Selecting an itinerary records a preference. If the traveler decides to buy, the booking service must verify approval for that itinerary, fare and currency before booking. The service records the booking reference and amount paid in a receipt the traveler can retrieve later. A person can operate the view through the host without a model call for each interaction.
+
+### Discovery and invocation
+
+Search engine optimization (SEO) helps people find a product's website. Generative engine optimization (GEO) concerns how its content appears in AI-generated answers. Wand describes what a connected host can do with the product. The first adapter exposes typed actions as MCP tools and uses MCP Apps to associate launch tools with interactive views. [GEO paper](https://arxiv.org/abs/2311.09735) · [MCP Apps overview](https://apps.extensions.modelcontextprotocol.io/api/documents/overview.html)
+
+Public capability discovery is a longer-term goal. A compatible host could find a provider by a capability it advertises and verify who controls the endpoint before connecting. Explore existing server directories for that step. The product backend still authenticates the caller, authorizes each action and keeps private task state and receipts behind that boundary. [MCP Registry](https://blog.modelcontextprotocol.io/posts/2025-09-08-mcp-registry-preview/)
+
+### Target architecture
+
+```mermaid
+flowchart TB
+    accTitle: Wand's target architecture
+    accDescr: One app definition supplies the manifest, preview, and action handlers. A connected host discovers the app's tools. A person and the assistant use the same product services, which save the task and record its outcome.
+    app["Wand app definition<br/>Capabilities, typed actions, and views"]
+    manifest["Open, versioned manifest"]
+    preview["Local preview"]
+    person["Person"]
+    subgraph host["AI host"]
+        agent["Assistant"]
+        view["Sandboxed app view"]
+    end
+    subgraph server["Product backend"]
+        dispatch["Wand action dispatch<br/>MCP Apps adapter"]
+        services["Product services<br/>Rules and permissions"]
+        saved[("Saved task and outcome")]
+        dispatch <--> services
+        services <--> saved
+    end
+    app -->|generates| manifest
+    manifest -->|configures| preview
+    app -->|binds handlers| dispatch
+    person <-->|conversation| agent
+    person <-->|controls| view
+    agent <-->|discover and invoke tools| dispatch
+    view <-->|host bridge| dispatch
+    web["Existing web or native app"] <--> services
+```
+
+## Framework principles
+
+1. **Declare each capability once.** Derive the manifest and tool registration from the app definition. Have the local preview read the manifest to discover entry points and the actions each view can call. A developer must be able to add and preview a second authenticated workflow by editing only app code.
+2. **Use the same domain services from both interfaces.** Route a tap and the equivalent assistant action through the same server-side ownership, permission, and business-rule checks. Keep domain logic callable as ordinary application code. Exercise both paths for an authorized user and a user with insufficient permissions.
+3. **Make every write's outcome recoverable.** Return a validated structured result and a useful text fallback. If only the summary fails after a write commits, preserve the successful result. If delivery is interrupted, let the caller recover the outcome from the server and retry the same operation safely. Test both cases and verify that the effect occurs once.
+4. **Make the profile independently implementable.** Express structural rules in the published schema, including the requirement for at least one entry point. Document cross-reference rules and publish valid and invalid fixtures other implementations can run with their own tools. Infer action and view names from the TypeScript app definition so authors catch misspellings at compile time. Validate external manifests at runtime.
+
+## Open mini app profile
+
+Publish a versioned contract that hosts and tools can implement independently of the Wand SDK. Ship behavioral conformance tests for opening a task, resuming it, and returning a text result when a host cannot render its view. The manifest describes four parts of the app contract.
+
+- App identity and version, and named entry points that describe when and how to start a task.
+- Developer-authored views and typed server actions, including which actions belong to each task and when user approval is required.
+- The source of saved state, what the view and agent may see, and how a task resumes and reports its outcome.
+- Required host capabilities and fallback behavior when a host cannot render a view or support an interaction.
+
+Profile 0.1 expresses capabilities through entries and their actions. Each entry names a view and provides a text fallback. An entry with no view would require a versioned profile change. The current SDK blocks actions that require transaction approval. [Profile 0.1](docs/mini-app-profile.md)
+
+Build toward an open-source release with a backend-agnostic profile. Keep its contract independent of transport, rendering library, and backend language. Use MCP Apps for the first host adapter, React for the first view integration, and Next.js for the first backend integration. A native Windows application written in C++ could expose the same contract through a future adapter.
+
+## Developer workflow
+
+Make it straightforward to define, run, inspect, and publish an app. Give developers one place to connect existing components, service functions, and schemas to the task's state and permissions. Let them inspect the generated manifest and tool schemas.
+
+Provide a local dev loop that exercises the app in a test host and shows which actions ran, who initiated them, and how state changed.
+
+For interactive changes, run `pnpm setup` followed by `pnpm dev`. Open `/preview`, perform the task as a person, continue it as the assistant and reopen it. Assert the saved result and an unaffected resource. Wait for visible state or a protocol response in the test. Keep a fresh database and credentials for each case. The [browser tests](tests/lunch.spec.ts) show the same procedure against a packed release.
+
+Support coding agents as app authors. The standalone starter carries its own `AGENTS.md`. An author can inspect the generated JSON manifest, run a scoped test and verify a workflow from the same checkout a human uses. Keep app authoring in TypeScript and React for the first integration. Use the published fixtures to evaluate implementations in other languages, including Rust. [Framework design references](docs/framework-design.md)
+
+## Engineering standards
+
+Build Wand as a maintained framework from the first release. Keep the first release to one supported host and backend integration, with documented support and the same quality bar as later releases.
+
+- Use strict TypeScript and a reproducible lockfile. Keep the feature contract, server runtime, and browser widget code separate so each can be tested at its own boundary.
+- Treat the open profile, exported APIs, tool schemas, and persisted state as versioned contracts. Record decisions that change these contracts or security boundaries. Ship migration guidance for breaking changes.
+- Require review and passing CI for the revision being merged. Run type checks, lint, unit tests, and protocol integration tests. Test the built package in a clean consumer app in both development and production modes. Add regression tests for behavior fixes.
+- Publish from reviewed revisions through protected CI. Use an opt-in prerelease channel, check the package to be published, and verify the supported host before a stable release. Publish the supported versions and a private vulnerability reporting route.
+
+Before merging, check `pnpm lint`, `pnpm typecheck` and `pnpm test`. Install the test browser with `pnpm exec playwright install chromium` and use `pnpm test:e2e` for changes to a public workflow or package boundary. A release also runs `node scripts/test-container.mjs` against the archives from `pnpm beta:pack`. State the commit, host, user-visible result and any unverified part in the PR. For contributor friction, record the smallest repeatable case with synthetic inputs. [How to contribute](README.md#join-the-project)
+
+## Security
+
+- Treat model output, tool arguments, and widget messages as untrusted input. Validate them at runtime. Resolve user identity on the server and check permissions and resource ownership on every action.
+- Isolate widget code in the host, allow only the capabilities and data it needs, and keep server code and secrets out of the browser bundle. Check that host messages come through the expected bridge and session.
+- Require the server to verify the person's approval for the exact transaction before performing a consequential action such as placing a paid order. Test cross-user access, invalid inputs, stale state, and replayed writes at the boundaries that enforce those rules.
+- Pin CI actions by commit SHA, grant jobs only the permissions they need, scan dependencies, and keep publishing credentials out of jobs that run pull request code.
+
+## First product integrations
+
+Use MYFATE's free Chinese metaphysics knowledge base as the first public discovery case. MYFATE publishes the canonical articles and an explicitly selected public feed. A connected assistant searches by topic, reads the same passage as the person, and returns its section URL. Preserve the author's wording, the method's context, and the original attribution. Keep private charts and paid reports behind the product's own authorization. Measure organic discovery and citations separately from successful calls to a connected app.
+
+Use JJSKIN for authenticated catalog discovery. The product server calls its Developer API with the signed-in account's developer credential. A person and an assistant can save and resume a catalog search under that account. Catalog browsing and saving a search are the supported capabilities in this integration.
+
+## First supported example
+
+Maintain lunch ordering as a mini app that installs Wand's built package. Start with an authenticated draft cart. Open it in the AI host, tap **+** to add a portion, then ask the assistant for the total. Ask it to add a drink if it fits the budget and watch the saved cart update in the view. Reopen the app and resume the same cart. Verify the full flow through the shipped adapter, backend authorization, and supported AI host.
+
+## Next acceptance case
+
+The public beta succeeds when an outside product team can build, deploy, and extend its own mini app, adding a second authenticated workflow entirely in app code.
+
+Add pickup rescheduling as a second authenticated feature. Give one user two reservations. Have the person select one in the view and the assistant change its pickup time. Reopen both and verify the new time on the selected reservation and the original time on the other. Run the same scenario with mcp-use using the same backend, host, and security tests. Compare time to a passing test and the amount of host-specific code the developer had to write.

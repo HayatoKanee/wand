@@ -1,0 +1,102 @@
+name: Mini apps beta
+on:
+  pull_request:
+    paths: [mini-apps/**, .github/workflows/mini-apps.yml]
+  push:
+    branches: [main]
+    paths: [mini-apps/**, .github/workflows/mini-apps.yml]
+  workflow_dispatch:
+permissions: {}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: mini-apps
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: mini-apps/.node-version
+          package-manager-cache: false
+      - run: npm install --global pnpm@12.8.1
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm lint && pnpm typecheck && pnpm test
+      - run: pnpm audit --audit-level high
+      - run: pnpm beta:pack
+      - id: version
+        run: node -e 'console.log("version="+require("./packages/wand/package.json").version)' >> "$GITHUB_OUTPUT"
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: WAND_TEST_RELEASE_DIR="$PWD/.wand/release" pnpm test:e2e
+      - run: node scripts/test-container.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mini-apps-beta
+          path: mini-apps/.wand/release/*
+          include-hidden-files: true
+          if-no-files-found: error
+
+  reviewed:
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      publish: ${{ steps.check.outputs.publish }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
+          tag="mini-apps-v$VERSION"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" --json isDraft --jq 'select(.isDraft == false)' | grep -q .; then exit 0; fi
+          prs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls")
+          pr=$(jq -er --arg sha "$GITHUB_SHA" '.[] | select(.merged_at and .base.ref == "main" and .merge_commit_sha == $sha) | .number' <<< "$prs")
+          head=$(jq -er --argjson pr "$pr" '.[] | select(.number==$pr) | .head.sha' <<< "$prs")
+          author=$(jq -er --argjson pr "$pr" '.[] | select(.number==$pr) | .user.login' <<< "$prs")
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$pr/reviews" | jq -e --arg head "$head" --arg author "$author" '
+            flatten | map(select(.user.login != $author and (.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED")))
+            | group_by(.user.login) | map(max_by(.id))
+            | any(.state == "APPROVED" and .commit_id == $head) and all(.state != "CHANGES_REQUESTED")'
+          echo 'publish=true' >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: [verify, reviewed]
+    if: needs.reviewed.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: mini-apps-beta-release
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: mini-apps-beta
+          path: assets
+      - working-directory: assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          sha256sum --check SHA256SUMS
+          tag="mini-apps-v$VERSION"
+          files=("wand-sdk-$VERSION.tgz" "wand-mini-app-starter-$VERSION.tgz" SHA256SUMS)
+          if release=$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json isDraft,targetCommitish 2>/dev/null); then
+            [[ "$(jq -r .isDraft <<< "$release")" == true ]] || exit 0
+            [[ "$(jq -r .targetCommitish <<< "$release")" == "$GITHUB_SHA" ]]
+            gh release upload "$tag" -R "$GITHUB_REPOSITORY" --clobber "${files[@]}"
+            gh release edit "$tag" -R "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
+          else
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "Wand mini apps $VERSION" --notes "Download and extract the standalone starter, then follow its README. SHA256SUMS covers both archives." "${files[@]}"
+          fi

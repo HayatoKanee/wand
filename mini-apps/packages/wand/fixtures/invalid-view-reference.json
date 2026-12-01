@@ -1,0 +1,40 @@
+{
+  "profileVersion": "0.1",
+  "id": "example.pickup",
+  "title": "Pickup",
+  "version": "1.0.0",
+  "actions": {
+    "open": {
+      "description": "Read the saved pickup.",
+      "effect": "read",
+      "permission": "pickup:read",
+      "approval": "none",
+      "inputSchema": {
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    }
+  },
+  "views": {
+    "pickup": {
+      "title": "Pickup reservations"
+    }
+  },
+  "entries": {
+    "pickup": {
+      "title": "Open pickups",
+      "launch": "open",
+      "view": "missing",
+      "actions": ["open"],
+      "state": {
+        "authority": "server",
+        "resume": "open",
+        "visibility": "shared"
+      },
+      "requires": ["interactive-view"],
+      "fallback": "text"
+    }
+  }
+}

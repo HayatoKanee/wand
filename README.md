@@ -12,6 +12,10 @@ Wand is an open-source, provider-agnostic React framework that gives AI three po
 
 The result: AI becomes a visual narrator, not a chatbot with cards.
 
+## AI mini apps
+
+Wand's mini-app framework helps product teams build MCP Apps that people and AI assistants use together. The standalone starter lets a person select a lunch reservation in the view and an assistant reschedule it through the same authenticated backend. [Mini-app framework and starter](mini-apps/README.md)
+
 ## Quick Start
 
 ```bash

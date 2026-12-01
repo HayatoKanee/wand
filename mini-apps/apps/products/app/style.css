@@ -1,0 +1,59 @@
+:root {
+  color-scheme: light dark;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+main {
+  max-width: 52rem;
+  margin: 3rem auto;
+  padding: 0 1.25rem;
+}
+h1 {
+  font-size: 1.9rem;
+}
+nav,
+form {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+label {
+  display: grid;
+  gap: 0.25rem;
+}
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  padding: 0.45rem 0.65rem;
+}
+button,
+summary {
+  cursor: pointer;
+}
+.frame iframe {
+  width: 100%;
+  min-height: 12rem;
+  border: 0;
+  margin-top: 1rem;
+}
+details {
+  margin: 1rem 0;
+}
+details form {
+  margin-top: 0.75rem;
+}
+pre,
+li {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+[role="alert"] {
+  color: light-dark(#a42014, #ffada4);
+}

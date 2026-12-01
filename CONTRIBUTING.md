@@ -2,6 +2,8 @@
 
 Thanks for your interest in contributing to Wand! This guide will help you get set up and familiar with the project.
 
+For the AI mini-app framework, use Node 24 and work in `mini-apps/`. Product teams can try an authenticated workflow, implementers can check the open profile in Rust, and host developers can report interoperability results. [Join the mini-app project](mini-apps/README.md#join-the-project)
+
 ## Prerequisites
 
 - **Node.js** 20+
