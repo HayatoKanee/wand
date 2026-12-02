@@ -8,7 +8,11 @@ We welcome product developers, host implementers and coding-agent users. Start w
 
 ## Install the standalone beta
 
-The GitHub prerelease distributes the SDK tarball, a starter containing that exact tarball, and `SHA256SUMS`. Download the two archives and the checksum file from the same release. Run `sha256sum --check SHA256SUMS` (or `shasum -a 256 -c SHA256SUMS` on macOS), extract the starter, and follow its README. The starter includes both authenticated workflows, a lockfile, and a deployment container. [Mini-app prereleases](https://github.com/HayatoKanee/wand/releases) · [Starter instructions](examples/lunch/README.md)
+Download the SDK tarball, the standalone starter, and `SHA256SUMS` from the same GitHub prerelease. The starter includes that exact SDK, both authenticated workflows, a lockfile, and a deployment container. [Mini-app prereleases](https://github.com/HayatoKanee/wand/releases)
+
+To try a candidate before publication, sign in to GitHub and open the **Mini apps beta** run for the push to `main` you want to test. Confirm the **verify** job passed, then download and unzip **mini-apps-beta** from the run’s **Artifacts** section. [Candidate builds on main](https://github.com/HayatoKanee/wand/actions/workflows/mini-apps.yml?query=branch%3Amain+event%3Apush)
+
+In the directory containing both tarballs, run `sha256sum --check SHA256SUMS` (or `shasum -a 256 -c SHA256SUMS` on macOS). Extract the starter and follow its README to run, extend, and deploy your app. [Starter instructions](examples/lunch/README.md)
 
 This beta targets Node 24, pnpm 12.8.1, Next.js 16.4.6 and React 19.3.1. Verification exercises the MCP Apps protocol with a browser test host and a text-only MCP client. The app backend can replace the example authentication and storage with its product services. [Private security reports](SECURITY.md)
 

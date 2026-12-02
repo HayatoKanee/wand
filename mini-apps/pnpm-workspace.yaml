@@ -3,5 +3,5 @@ packages:
   - packages/*
   - examples/*
 overrides:
-  # ESLint still resolves versions affected by GHSA-g3hv-75wg-m249.
-  "minimatch@>=7.0.0 <11.0.1": 11.0.1
+  # ESLint and typescript-estree still accept vulnerable minimatch versions.
+  "minimatch@>=7.0.0 <11.0.8": 11.0.8
