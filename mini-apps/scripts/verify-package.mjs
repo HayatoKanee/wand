@@ -7,7 +7,6 @@ import {
   mkdtemp,
   readFile,
   readdir,
-  rename,
   rm,
   writeFile,
 } from "node:fs/promises";
@@ -16,6 +15,7 @@ import { createServer as createHttpServer } from "node:http";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { renamePickupView } from "./rename-pickup-view.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const comparison = process.argv.includes("--compare-pickups");
@@ -268,25 +268,8 @@ try {
       for (const mode of comparison
         ? ["development"]
         : ["development", "production"]) {
-        if (suite === "lunch" && mode === "production") {
-          // Exercise a view name supplied by the consumer through the installed build command.
-          await rename(
-            join(consumer, "widget/pickups"),
-            join(consumer, "widget/collection-desk"),
-          );
-          const appPath = join(consumer, "src/server/app.ts");
-          const appSource = await readFile(appPath, "utf8");
-          const extended = appSource.replace(
-            '".wand/pickups/index.html"',
-            '".wand/collection-desk/index.html"',
-          );
-          assert.notEqual(
-            extended,
-            appSource,
-            "Expected the starter's pickup view registration",
-          );
-          await writeFile(appPath, extended);
-        }
+        if (suite === "lunch" && mode === "production")
+          await renamePickupView(consumer);
         seen.clear();
         const port = await freePort();
         const token = () => randomBytes(32).toString("base64url");

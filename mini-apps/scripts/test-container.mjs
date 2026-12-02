@@ -9,6 +9,7 @@ import {
   Client,
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
+import { renamePickupView } from "./rename-pickup-view.mjs";
 
 const release = resolve(process.env.WAND_TEST_RELEASE_DIR ?? ".wand/release");
 const archive = (await readdir(release)).find((f) =>
@@ -61,23 +62,33 @@ const call = async (client, name, args = {}) => {
   assert.ok(!result.isError, name);
   return result.structuredContent;
 };
-let built = false,
-  volume = false,
+async function assertPickupView(client, title) {
+  const { tools } = await client.listTools();
+  const launch = tools.find((tool) => tool.name === "open_pickups");
+  const uri = launch?._meta?.ui?.resourceUri;
+  assert.equal(
+    typeof uri,
+    "string",
+    "Expected an MCP Apps resource on open_pickups",
+  );
+  const { contents } = await client.readResource({ uri });
+  assert.equal(contents[0]?.uri, uri);
+  assert.equal(contents[0]?.mimeType, "text/html;profile=mcp-app");
+  assert.ok(
+    contents[0].text?.includes(`<title>${title}</title>`),
+    `Expected the deployed ${title} view`,
+  );
+}
+
+const images = [];
+let volume = false,
   container = false;
-try {
-  execFileSync("tar", [
-    "-xzf",
-    join(release, archive),
-    "-C",
-    directory,
-    "--strip-components=1",
-  ]);
-  execFileSync("docker", ["build", "-t", name, directory], {
+function deploy(tag) {
+  const image = `${name}:${tag}`;
+  execFileSync("docker", ["build", "-t", image, directory], {
     stdio: "inherit",
   });
-  built = true;
-  docker("volume", "create", name);
-  volume = true;
+  images.push(image);
   docker(
     "run",
     "-d",
@@ -89,9 +100,21 @@ try {
     "WAND_LUNCH_IDENTITIES",
     "--mount",
     `source=${name},target=/data`,
-    name,
+    image,
   );
   container = true;
+}
+try {
+  execFileSync("tar", [
+    "-xzf",
+    join(release, archive),
+    "-C",
+    directory,
+    "--strip-components=1",
+  ]);
+  docker("volume", "create", name);
+  volume = true;
+  deploy("starter");
   const deployedClient = () => {
     const address = docker("port", name, "3000/tcp");
     assert.match(address, /^127\.0\.0\.1:\d+$/);
@@ -100,6 +123,7 @@ try {
   const first = await deployedClient();
   let receipt;
   try {
+    await assertPickupView(first, "Lunch pickups");
     const starting = await call(first, "open_pickups");
     const reservationId = starting.reservations[1].id;
     const selected = await call(first, "select_pickup", {
@@ -119,6 +143,17 @@ try {
     await first.close();
   }
   console.log("The deployed server committed the selected pickup change.");
+  docker("rm", "-f", name);
+  container = false;
+  await renamePickupView(directory);
+  deploy("extended");
+  const extended = await deployedClient();
+  try {
+    await assertPickupView(extended, "Collection desk");
+    assert.deepEqual(await call(extended, "open_pickups"), receipt);
+  } finally {
+    await extended.close();
+  }
   docker("restart", name);
   const resumed = await deployedClient();
   try {
@@ -127,7 +162,7 @@ try {
     await resumed.close();
   }
   console.log(
-    "The released starter installed, served authenticated MCP and resumed both pickups after a container restart.",
+    "The starter served both versions of the pickup view over authenticated MCP and preserved the saved result through redeployment and restart.",
   );
 } catch (error) {
   if (container)
@@ -143,7 +178,7 @@ try {
       if (volume) docker("volume", "rm", name);
     } finally {
       try {
-        if (built) docker("image", "rm", name);
+        if (images.length) docker("image", "rm", ...images);
       } finally {
         await rm(directory, { recursive: true, force: true });
       }
