@@ -9,8 +9,8 @@ import {
   registerAppTool,
   RESOURCE_MIME_TYPE,
 } from "@modelcontextprotocol/ext-apps/server";
-import { ActionError } from "./index.js";
-import type { Actor, WandApp } from "./index.js";
+import { ActionError, type Actor } from "./action.js";
+import type { WandApp } from "./app.js";
 
 export function createMcpHandlerForApp(
   app: WandApp,

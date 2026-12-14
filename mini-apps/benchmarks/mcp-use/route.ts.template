@@ -3,7 +3,6 @@ import { resolve } from "node:path";
 import { MCPServer, registerViews } from "mcp-use";
 import { taskResume } from "@wand/sdk/task";
 import { createLunchAuthenticator } from "../../../src/server/auth.ts";
-import { previewOrigin } from "../../../src/server/app.ts";
 import {
   describePickups,
   pickupActions,
@@ -11,7 +10,8 @@ import {
   pickupState,
   scheduleEdit,
 } from "../../../src/pickup/contract.ts";
-import { PickupError, PickupStore } from "../../../src/pickup/store.ts";
+import { PickupError } from "../../../src/pickup/service.ts";
+import { PickupStore } from "../../../src/pickup/store.ts";
 import type { PickupState } from "../../../src/pickup/contract.ts";
 
 export const runtime = "nodejs";
@@ -31,7 +31,7 @@ const [js, css] = await Promise.all([
 
 async function handle(request: Request) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== previewOrigin().origin)
+  if (origin)
     return new Response(null, { status: 403 });
   const actor = authenticate(request);
   if (!actor)

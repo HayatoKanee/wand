@@ -11,9 +11,7 @@
     "beta:pack": "node scripts/pack-beta.mjs",
     "setup": "node scripts/setup-local.mjs",
     "dev": "pnpm --filter @wand/sdk build && pnpm --filter @wand/lunch dev",
-    "dev:products": "pnpm --filter @wand/sdk build && pnpm --filter @wand/products dev",
-    "setup:products": "node scripts/setup-local.mjs products",
-    "build": "pnpm --filter @wand/sdk build && pnpm --filter @wand/lunch build && pnpm --filter @wand/products build",
+    "build": "pnpm --filter @wand/sdk build && pnpm --filter @wand/lunch build",
     "schema": "pnpm --filter @wand/sdk schema",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
@@ -24,6 +22,7 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@modelcontextprotocol/client": "2.4.0",
+    "@modelcontextprotocol/ext-apps": "2.0.4",
     "@playwright/test": "1.65.0",
     "@types/node": "24.19.2",
     "eslint": "10.14.0",

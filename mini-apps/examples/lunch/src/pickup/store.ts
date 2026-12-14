@@ -4,10 +4,9 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pickupState } from "./contract.ts";
 import type { PickupEdit, PickupState, ScheduleEdit } from "./contract.ts";
+import { PickupError, type PickupService } from "./service.ts";
 
-export class PickupError extends Error {}
-
-export class PickupStore {
+export class PickupStore implements PickupService {
   #db?: DatabaseSync;
   readonly #path: string;
   constructor(path: string) {

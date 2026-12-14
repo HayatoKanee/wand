@@ -1,5 +1,5 @@
 packages:
-  - apps/*
+  - tests/fixtures/*
   - packages/*
   - examples/*
 overrides:

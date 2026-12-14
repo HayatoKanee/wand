@@ -20,17 +20,6 @@ const tokens = z
 const authenticate = createBearerAuthenticator(
   JSON.parse(process.env.WAND_PRODUCT_IDENTITIES ?? "[]"),
 );
-export const previewOrigin = new URL(
-  process.env.WAND_PRODUCT_PREVIEW_ORIGIN ?? "http://127.0.0.1:3100",
-);
-if (
-  previewOrigin.protocol !== "http:" ||
-  previewOrigin.hostname !== "127.0.0.1" ||
-  previewOrigin.href !== previewOrigin.origin + "/"
-) {
-  throw new Error("Configure a local HTTP preview on 127.0.0.1.");
-}
-
 const apps = {
   myfate: defineMyfate(() =>
     readFile(resolve(".wand/myfate/index.html"), "utf8"),
@@ -48,13 +37,11 @@ export const products = new Map(
     slug,
     {
       profile: app.profile,
-      publicAccess: slug === "myfate",
       handle: createMcpHandlerForApp(app, {
         authenticate:
           slug === "myfate"
             ? () => ({ id: "public-reader", permissions: ["knowledge:read"] })
             : authenticate,
-        allowedOrigins: [previewOrigin.origin],
       }),
     },
   ]),

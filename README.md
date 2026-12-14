@@ -1,19 +1,8 @@
 # Wand
 
-Build MCP Apps that people and AI assistants can use together. A person selects a lunch reservation in a view. An assistant changes its time through the same product service. Each conversation keeps its own selection.
+Wand is a TypeScript framework for MCP Apps. Define a task, bind its actions to your services and let a person and an assistant work on the same saved state. Each app exports an open profile, typed MCP tools and view resources.
 
-## Build a mini app
-
-Start in [mini-apps](mini-apps/README.md) with Node 24 and pnpm 12.8.1. The starter includes a Next.js server, a React cart and a pickup view written in plain TypeScript.
-
-```sh
-cd mini-apps
-pnpm install --frozen-lockfile --ignore-scripts
-pnpm setup
-pnpm dev
-```
-
-[Try the local preview](mini-apps/README.md#try-it-locally) · [Define a task](mini-apps/docs/tasks.md) · [Read the open profile](mini-apps/docs/mini-app-profile.md) · [Contribute](mini-apps/README.md#join-the-project) · [MIT license](LICENSE)
+[Build with Wand](mini-apps/README.md) · [Define a task](mini-apps/docs/tasks.md) · [Open profile](mini-apps/docs/mini-app-profile.md) · [Contribute](mini-apps/README.md#join-the-project) · [MIT license](LICENSE)
 
 ## React UI packages
 

@@ -2,11 +2,11 @@ import { ActionError, bindTask } from "@wand/sdk";
 import { describePickups, pickupActions } from "./contract.ts";
 import { pickups } from "./task.ts";
 import type { PickupEdit, PickupState, ScheduleEdit } from "./contract.ts";
-import { PickupError, type PickupStore } from "./store.ts";
+import { PickupError, type PickupService } from "./service.ts";
 
-function run(operation: () => PickupState) {
+async function run(operation: () => PickupState | Promise<PickupState>) {
   try {
-    return operation();
+    return await operation();
   } catch (error) {
     if (error instanceof PickupError) throw new ActionError(error.message);
     throw error;
@@ -14,7 +14,7 @@ function run(operation: () => PickupState) {
 }
 
 export function pickupFeature(
-  store: PickupStore,
+  store: PickupService,
   readHtml: () => Promise<string>,
 ) {
   const change = ({ id }: { id: string }, input: PickupEdit | ScheduleEdit) =>

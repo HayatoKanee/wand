@@ -177,3 +177,49 @@ test("a bound task never hands a different service result to the caller", async 
     /different task/,
   );
 });
+
+test("a resumed session pins the requested task before receiving the first result", () => {
+  const scoped = defineTask({
+    ...task,
+    state: task.state.extend({ taskId: z.uuidv4() }),
+    actions: { book: task.actions.book.extend({ taskId: z.uuidv4() }) },
+  });
+  const taskId = crypto.randomUUID();
+  const session = createTaskSession(scoped, { taskId });
+  assert.deepEqual(session.resume().arguments, { taskId });
+  assert.throws(
+    () => session.accept({ ...later, taskId: crypto.randomUUID() }),
+    /another task/,
+  );
+  const saved = session.accept({ ...first, taskId });
+  assert.equal(saved.revision, first.revision);
+  assert.equal(
+    session.choose(saved.controls[0], "pm").arguments.taskId,
+    taskId,
+  );
+  assert.throws(() => createTaskSession(task, { taskId }), /does not accept/);
+  assert.throws(() => createTaskSession(scoped, { taskId: "invalid" }));
+});
+
+test("task state, edits and resume agree on UUID v4", () => {
+  for (const taskId of [z.uuid(), z.uuidv7()]) {
+    assert.throws(
+      () =>
+        defineTask({
+          ...task,
+          state: task.state.extend({ taskId }),
+          actions: { book: task.actions.book.extend({ taskId }) },
+        }),
+      /UUID v4 taskId/,
+    );
+    assert.throws(
+      () =>
+        defineTask({
+          ...task,
+          state: task.state.extend({ taskId: z.uuidv4() }),
+          actions: { book: task.actions.book.extend({ taskId }) },
+        }),
+      /UUID v4 taskId/,
+    );
+  }
+});

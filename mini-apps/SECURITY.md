@@ -1,6 +1,6 @@
 # Mini-app security
 
-The mini-app release candidate uses SDK 0.1.0-beta.2, open profile 0.1, Node 24, Next.js 16 and React 19. The server validates action inputs, resolves the actor, enforces permissions and checks ownership. The local browser preview isolates the product view on a separate origin.
+The mini-app release candidate uses SDK 0.1.0-beta.3, open profile 0.1, Node 24, Next.js 16 and React 19. The server validates action inputs, resolves the actor, enforces permissions and checks ownership. The MCP Apps host is responsible for isolating the view and mediating tool calls. The adapter denies requests with an Origin header unless the origin is explicitly allowed.
 
 The starter issues local test bearer credentials through `pnpm setup`. These credentials stay valid until the server configuration changes and the process restarts. A deployment serving external accounts needs its own identity provider, token expiry and audience validation. Use the adapter's `authenticate` callback and keep upstream API credentials on the product server. Public, read-only knowledge can be served anonymously. [MCP authorization](https://modelcontextprotocol.io/docs/tutorials/security/authorization)
 

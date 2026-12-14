@@ -4,15 +4,15 @@ The first release ships the SDK and starter as two tarballs on GitHub. The start
 
 ## From a clean checkout
 
-Run the [verification commands](../README.md#verify-changes). Both the browser and container checks verify the version, both SHA-256 hashes and the embedded SDK before installing. Use the same release directory throughout the run.
+Run the [verification commands](../README.md#verify-changes). Before installing, the browser and container checks verify the version, SHA-256 hashes, embedded SDK and allowed routes in the starter. Use the same release directory throughout the run.
 
-| Check               | What to look for                                                                                                                                                                       |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TypeScript and Rust | A scoped task has a task ID on each write. The schema and reference fixtures agree across languages.                                                                                   |
-| Fresh starter       | The starter installs from its own lockfile, passes its tests and opens both workflows in development and production.                                                                   |
-| Two conversations   | Choose rice in A and noodles in B. Refresh the stale task A, move rice and verify the noodle time in B. Reload with A's task reference. Check the other account and a read-only actor. |
-| Product apps        | MYFATE returns the same cited section to both callers. JJSKIN uses separate synthetic credentials against the local catalog fixture.                                                   |
-| Local deployment    | The first container advertises the cart tools. A second deployment registers pickups. A renamed view, restart and retry preserve the cart and the pickup receipt.                      |
+| Check                | What to look for                                                                                                                                                                       |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript and Rust  | A scoped task has a task ID on each write. The schema and reference fixtures agree across languages.                                                                                   |
+| Fresh starter        | The starter installs from its own lockfile, passes its tests and opens both workflows in development and production.                                                                   |
+| Two conversations    | Choose rice in A and noodles in B. Refresh the stale task A, move rice and verify the noodle time in B. Reload with A's task reference. Check the other account and a read-only actor. |
+| Integration fixtures | MYFATE returns the same cited section to both callers. JJSKIN uses separate synthetic credentials against the local catalog fixture.                                                   |
+| Local deployment     | The first container advertises the cart tools. A second deployment registers pickups. A renamed view, restart and retry preserve the cart and the pickup receipt.                      |
 
 ## Rebuild the same files
 
@@ -31,7 +31,7 @@ Connect an MCP Apps host to the authenticated starter endpoint. Use a disposable
 3. Verify that the assistant read the intended task ID and supplied the matching reservation, revision and operation ID. Reopen the task. Check both lunch times.
 4. Repeat with a second conversation. If the task is ambiguous, the assistant should ask for a selection. A reference host with manual calls tests the bridge. Record an actual model turn separately.
 
-### Reference host result
+### Historical result for beta.2
 
 On December 14, 2026 the [MCP Apps basic-host v2.0.4](https://github.com/modelcontextprotocol/ext-apps/tree/v2.0.4/examples/basic-host) rendered the packed starter in Chromium. The test used the host's tool form and an isolated account. Playwright forwarded the loopback MCP requests to the production build with a synthetic bearer credential. The host and sandbox listened on loopback.
 
@@ -39,6 +39,6 @@ Selecting rice produced a text context update with the task ID and revision. The
 
 ## Release decision
 
-A maintainer reviews the exact PR revision. CI on the merged revision verifies the archives and checks for an independent approval of that PR head before publishing a prerelease. Keep preview builds and prereleases distinct.
+A maintainer reviews the exact PR revision. CI on the merged revision verifies the archives and checks for an independent approval of that PR head before publishing a prerelease. A passing PR build produces test artifacts. Publication requires the protected release job.
 
 For the public beta trial, an outside team installs the starter, deploys a first workflow, then adds a second authenticated workflow in its own app. Record the changes, time to a passing test and any required framework edits. Verify a supported AI host before claiming stable support.

@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import type { Actor } from "./index.js";
+import type { Actor } from "./action.js";
 
 const tokenFormat = /^[A-Za-z0-9_-]{43}$/;
 const identities = z.array(

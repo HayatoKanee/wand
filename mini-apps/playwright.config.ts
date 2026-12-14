@@ -24,7 +24,11 @@ export default defineConfig({
       ? `pnpm build && pnpm exec next start --hostname 127.0.0.1 --port ${port}`
       : `pnpm build:widget && pnpm exec next dev --hostname 127.0.0.1 --port ${port}`,
     cwd,
-    url: baseURL,
+    url:
+      baseURL +
+      (process.env.WAND_TEST_SUITE === "products"
+        ? "/myfate/profile"
+        : "/api/profile"),
     timeout: 180_000,
     reuseExistingServer: false,
   },

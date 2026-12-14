@@ -1,7 +1,7 @@
 AGENTS.md
 pnpm-lock.yaml
 packages/wand/profile.schema.json
-apps/products/src/data/myfate-knowledge.json
+tests/fixtures/products/src/data/myfate-knowledge.json
 dist/
 .next/
 .wand/

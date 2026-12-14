@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { ActionError, defineAction } from "./action.js";
 import type { Actor } from "./action.js";
-import type { Task, TaskActions, TaskState } from "./task.js";
-import { hasTaskId, taskResume } from "./task.js";
+import type { Task, TaskActions, TaskState } from "./task-definition.js";
+import { hasTaskId, taskResume } from "./task-definition.js";
 
 interface Handler<State extends TaskState, Input> {
   description: string;

@@ -102,3 +102,18 @@ defineTask({
   // @ts-expect-error All writes on a scoped task need its ID.
   actions: task.actions,
 });
+
+const draft = {
+  actions: { open },
+  views: { cart: { title: "Cart", readHtml: () => "" } },
+  entries: { draft: entry },
+} as const;
+const identity = { id: "example.draft", title: "Draft", version: "0.1.0" };
+defineApp({ ...identity, features: [draft] });
+defineApp({
+  ...identity,
+  // @ts-expect-error An entry cannot rely on a different feature's view.
+  features: [draft, { ...draft, views: { other: draft.views.cart } }],
+});
+// @ts-expect-error A feature list cannot silently replace top-level actions.
+defineApp({ ...identity, ...draft, features: [draft] });

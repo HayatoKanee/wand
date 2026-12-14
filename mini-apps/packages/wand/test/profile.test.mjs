@@ -184,3 +184,68 @@ test("MCP advertises the profile schema and passes wire inputs to Wand", async (
     await client.close();
   }
 });
+
+const { id, title, version } = definition;
+const identity = { id, title, version };
+const inbox = {
+  actions: { list: read },
+  views: { inbox: { title: "Inbox", readHtml: () => "<p>Inbox</p>" } },
+  entries: {
+    inbox: {
+      title: "Inbox",
+      launch: "list",
+      resume: "list",
+      view: "inbox",
+      actions: ["list"],
+    },
+  },
+};
+
+test("assembling features preserves their separate registrations and the flat profile", async () => {
+  const flat = defineApp(definition);
+  const app = defineApp({ ...identity, features: [definition, inbox] });
+  assert.deepEqual(
+    defineApp({ ...identity, features: [definition] }).profile,
+    flat.profile,
+  );
+  assert.deepEqual(app.profile.entries.draft, flat.profile.entries.draft);
+  assert.deepEqual(app.profile.entries.inbox.actions, ["list"]);
+  assert.deepEqual(Object.keys(app.actions), ["open", "list"]);
+  assert.equal(await app.views.inbox.readHtml(), "<p>Inbox</p>");
+  assert.equal(Object.hasOwn(definition.actions, "list"), false);
+});
+
+test("feature assembly refuses silent overrides and cross-feature references", () => {
+  const combine = (second) =>
+    defineApp({ ...identity, features: [definition, second] });
+  for (const [kind, name] of [
+    ["action", "open"],
+    ["view", "draft"],
+    ["entry", "draft"],
+  ]) {
+    const key = kind === "entry" ? "entries" : kind + "s";
+    assert.throws(
+      () =>
+        combine({
+          ...inbox,
+          [key]: { ...inbox[key], [name]: definition[key][name] },
+        }),
+      new RegExp("Duplicate " + kind + ' "' + name + '"'),
+    );
+  }
+  for (const broken of [{ view: "draft" }, { actions: ["list", "open"] }]) {
+    assert.throws(
+      () =>
+        combine({
+          ...inbox,
+          entries: { inbox: { ...inbox.entries.inbox, ...broken } },
+        }),
+      /own feature/,
+    );
+  }
+  assert.throws(
+    () => defineApp({ ...definition, features: [inbox] }),
+    /flat app/,
+  );
+  assert.throws(() => defineApp({ ...identity, features: [] }), /entry point/);
+});

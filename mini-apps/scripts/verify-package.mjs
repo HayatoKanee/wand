@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
-import { createServer as createHttpServer } from "node:http";
+import { startCatalog } from "../tests/fixtures/catalog.mjs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -69,86 +69,7 @@ try {
     "next-env.d.ts",
     "tsconfig.tsbuildinfo",
   ]);
-  const developerTokens = Object.fromEntries(
-    ["alice", "bob"].map((id) => [
-      id,
-      "jjskin_" + randomBytes(32).toString("base64url"),
-    ]),
-  );
-  const seen = new Set();
-  const catalog = createHttpServer((req, res) => {
-    const url = new URL(req.url, "http://127.0.0.1");
-    if (
-      req.method !== "GET" ||
-      url.pathname !== "/api/v1/items" ||
-      url.searchParams.get("availableOnly") !== "true" ||
-      url.searchParams.get("limit") !== "12"
-    ) {
-      res.writeHead(400).end();
-      return;
-    }
-    const account = Object.keys(developerTokens).find(
-      (id) => req.headers.authorization === "Bearer " + developerTokens[id],
-    );
-    if (!account) {
-      res.writeHead(401).end();
-      return;
-    }
-    seen.add(account);
-    const items = [
-      {
-        id: "item-1",
-        marketHashName: "AK-47 | Asiimov (Field-Tested)",
-        activeListingCount: 3,
-        displayPrice: 24.9,
-      },
-      {
-        id: "item-2",
-        marketHashName: "Glock-18 | Fade (Factory New)",
-        activeListingCount: 1,
-        displayPrice: null,
-      },
-    ]
-      .filter((item) =>
-        item.marketHashName
-          .toLowerCase()
-          .includes((url.searchParams.get("search") ?? "").toLowerCase()),
-      )
-      .map((item) => ({
-        ...item,
-        name: item.marketHashName,
-        baseName: item.marketHashName.split(" (")[0],
-        weaponType: item.marketHashName.split(" |")[0],
-        category: "Weapon",
-        collection: null,
-        rarity: null,
-        exterior: item.marketHashName.split("(")[1].slice(0, -1),
-        statTrak: false,
-        souvenir: false,
-        imageUrl: null,
-        minFloat: null,
-        itemType: "skin",
-      }));
-    res.setHeader("Content-Type", "application/json");
-    res.end(
-      JSON.stringify({
-        success: true,
-        data: items,
-        nextCursor: null,
-        pagination: {
-          page: 1,
-          limit: 12,
-          totalCount: items.length,
-          totalPages: 1,
-          hasNextPage: false,
-          hasPreviousPage: false,
-        },
-      }),
-    );
-  });
-  await new Promise((resolve, reject) =>
-    catalog.once("error", reject).listen(0, "127.0.0.1", resolve),
-  );
+  const catalog = comparison ? undefined : await startCatalog();
   try {
     const suites = comparison
       ? [
@@ -157,7 +78,7 @@ try {
         ]
       : [
           ["lunch", "examples/lunch"],
-          ["products", "apps/products"],
+          ["products", "tests/fixtures/products"],
         ];
     for (const [suite, source] of suites) {
       const isLunch = suite !== "products";
@@ -268,7 +189,6 @@ try {
         : ["development", "production"]) {
         if (suite === "lunch" && mode === "production")
           await renamePickupView(consumer);
-        seen.clear();
         const port = await freePort();
         const token = () => randomBytes(32).toString("base64url");
         const permissions = isLunch
@@ -324,14 +244,16 @@ try {
             WAND_TEST_TOKEN: alice.token,
             WAND_TEST_OTHER_TOKEN: bob.token,
             WAND_TEST_READER_TOKEN: reader.token,
-            WAND_LUNCH_PREVIEW_ORIGIN: `http://127.0.0.1:${port}`,
-            WAND_LUNCH_IDENTITIES: JSON.stringify([alice, bob, reader]),
-            WAND_LUNCH_DB: join(temporary, `${suite}-${mode}.sqlite`),
-            WAND_PRODUCT_IDENTITIES: JSON.stringify([alice, bob, reader]),
-            WAND_JJSKIN_TOKENS: JSON.stringify(developerTokens),
-            WAND_JJSKIN_ORIGIN: `http://127.0.0.1:${catalog.address().port}`,
-            WAND_PRODUCT_DB: join(temporary, `products-${mode}.sqlite`),
-            WAND_PRODUCT_PREVIEW_ORIGIN: `http://127.0.0.1:${port}`,
+            ...(isLunch
+              ? {
+                  WAND_LUNCH_IDENTITIES: JSON.stringify([alice, bob, reader]),
+                  WAND_LUNCH_DB: join(temporary, `${suite}-${mode}.sqlite`),
+                }
+              : {
+                  ...catalog.env,
+                  WAND_PRODUCT_IDENTITIES: JSON.stringify([alice, bob, reader]),
+                  WAND_PRODUCT_DB: join(temporary, `products-${mode}.sqlite`),
+                }),
             NEXT_TELEMETRY_DISABLED: "1",
           },
         );
@@ -339,14 +261,11 @@ try {
           console.log(
             `Fresh install to passing pickup test: ${suite} ${((performance.now() - started) / 1000).toFixed(1)}s`,
           );
-        if (suite === "products" && seen.size !== 2)
-          throw new Error(
-            "Expected the catalog to use each account's own developer credential.",
-          );
+        if (suite === "products") catalog.verify();
       }
     }
   } finally {
-    await new Promise((resolve) => catalog.close(resolve));
+    await catalog?.close();
   }
 } finally {
   await rm(temporary, { recursive: true, force: true });

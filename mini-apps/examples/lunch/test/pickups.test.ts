@@ -5,6 +5,8 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { ActionError } from "@wand/sdk";
+import { PickupError } from "../src/pickup/service.ts";
 import { PickupStore } from "../src/pickup/store.ts";
 import { pickupFeature } from "../src/pickup/feature.ts";
 import { pickupState } from "../src/pickup/contract.ts";
@@ -174,4 +176,48 @@ test("upgrading the starter preserves times and drops the old account-wide selec
   assert.equal(state.selectedId, null);
   assert.deepEqual(state.reservations, reservations);
   assert.deepEqual(store.read("a", state.taskId), state);
+});
+
+test("pickup bindings accept an asynchronous service without opening SQLite", async () => {
+  const taskId = randomUUID();
+  const snapshot = pickupState.parse({
+    taskId,
+    revision: 0,
+    selectedId: null,
+    reservations: [
+      { id: randomUUID(), label: "First", time: "11:30" },
+      { id: randomUUID(), label: "Second", time: "12:00" },
+    ],
+  });
+  const { actions } = pickupFeature(
+    {
+      async read(owner, requested) {
+        assert.equal(owner, "owner");
+        assert.equal(requested, taskId);
+        return snapshot;
+      },
+      async change(owner, edit) {
+        assert.equal(owner, "owner");
+        assert.equal(edit.taskId, taskId);
+        throw new PickupError("Reservation no longer available.");
+      },
+    },
+    async () => "",
+  );
+  const actor = { id: "owner", permissions: ["pickup:read", "pickup:select"] };
+  assert.deepEqual(
+    (await actions.open_pickups.invoke(actor, { taskId })).data,
+    snapshot,
+  );
+  await assert.rejects(
+    actions.select_pickup.invoke(actor, {
+      taskId,
+      revision: 0,
+      operationId: randomUUID(),
+      reservationId: snapshot.reservations[0]!.id,
+    }),
+    (error) =>
+      error instanceof ActionError &&
+      error.message === "Reservation no longer available.",
+  );
 });

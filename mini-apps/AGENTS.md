@@ -16,18 +16,18 @@ The first release uses the host's sandboxed HTML view and text tools. A future m
 
 | When changing | Start with | First check |
 | --- | --- | --- |
-| Manifest fields, entry references or tool schemas | [Profile rules](docs/mini-app-profile.md), [schema source](packages/wand/src/profile.ts) and [app definition](packages/wand/src/index.ts) | Edit the source and fixtures, run `pnpm schema` for a schema change, then `pnpm --filter @wand/sdk test`. |
-| MCP dispatch or the boundary between a host and a view | [MCP adapter](packages/wand/src/mcp.ts), [host bridge](packages/wand/src/preview.ts) and [sandbox](packages/wand/src/preview-sandbox.ts) | Run the SDK tests, then `pnpm test:e2e` for the widget and text-only paths. |
-| Versioned selection tasks | [Task guide](docs/tasks.md), [shared description](packages/wand/src/task.ts), [server bindings](packages/wand/src/bind-task.ts) and [DOM renderer](packages/wand/src/dom.ts) | Run the SDK tests and the two-window pickup scenario in `pnpm test:e2e`. Keep the shared module free of browser and server imports. |
+| Manifest fields, entry references or tool schemas | [Profile rules](docs/mini-app-profile.md), [schema source](packages/wand/src/profile.ts) and [app definition](packages/wand/src/app.ts) | Edit the source and fixtures, run `pnpm schema` for a schema change, then `pnpm --filter @wand/sdk test`. |
+| MCP dispatch or the boundary between a host and a view | [MCP adapter](packages/wand/src/mcp.ts), [DOM renderer](packages/wand/src/dom.ts) and [Playwright transport](tests/host.ts) | Run the SDK tests, then `pnpm test:e2e` for the widget and text-only paths. |
+| Versioned selection tasks | [Task guide](docs/tasks.md), [shared description](packages/wand/src/task-definition.ts), [server bindings](packages/wand/src/bind-task.ts) and [DOM renderer](packages/wand/src/dom.ts) | Run the SDK tests and the two-window pickup scenario in `pnpm test:e2e`. Keep the shared module free of browser and server imports. |
 | Independent profile validation | [Rust CLI](crates/wand-check/README.md) and [fixtures](packages/wand/fixtures) | Run `cargo test --locked --manifest-path crates/wand-check/Cargo.toml` alongside SDK profile tests. |
-| A product workflow | [Pickup service and actions](examples/lunch/src/pickup), [MYFATE and JJSKIN services](apps/products/src/server) | Run `pnpm --filter @wand/lunch test` or `pnpm --filter @wand/products test` for the app you changed. |
+| A product workflow | [Pickup service and actions](examples/lunch/src/pickup), [MYFATE and JJSKIN services](tests/fixtures/products/src/server) | Run `pnpm --filter @wand/lunch test` or `pnpm --filter @wand/products test` for the app you changed. |
 | What an external team installs | [Release packer](scripts/pack-beta.mjs) and [clean-consumer tests](scripts/verify-package.mjs) | After SDK archive or starter dependency changes, run `pnpm beta:lock` and review the starter lockfile. `pnpm beta:pack` creates the archives. Run `pnpm test:e2e` to install and exercise a fresh copy. |
 
 ## Product model
 
 The experience is `human ↔ AI host ↔ app server`. An app can have several named entry points and views. A person can ask the assistant to discover and open a task, make a choice directly in its view, then ask the assistant to continue.
 
-- **Wand** owns the open app contract, action dispatch, and conventions for previewing, building, and testing a mini app.
+- **Wand** owns the open app contract, action dispatch, and conventions for building and testing a mini app.
 - **The AI host** runs the conversation and the assistant, renders the developer's view in a sandbox, and mediates its tool calls.
 - **The product server** resolves identity, enforces permissions and business rules, and owns durable task state. The view and assistant each receive the data they need.
 
@@ -48,10 +48,9 @@ Public capability discovery is a longer-term goal. A compatible host could find 
 ```mermaid
 flowchart TB
     accTitle: Wand's target architecture
-    accDescr: One app definition supplies the manifest, preview, and action handlers. A connected host discovers the app's tools. A person and the assistant use the same product services, which save the task and record its outcome.
+    accDescr: One app definition supplies the manifest and action handlers. A connected host discovers the app's tools. A person and the assistant use the same product services, which save the task and record its outcome.
     app["Wand app definition<br/>Capabilities, typed actions, and views"]
     manifest["Open, versioned manifest"]
-    preview["Local preview"]
     person["Person"]
     subgraph host["AI host"]
         agent["Assistant"]
@@ -65,7 +64,6 @@ flowchart TB
         services <--> saved
     end
     app -->|generates| manifest
-    manifest -->|configures| preview
     app -->|binds handlers| dispatch
     person <-->|conversation| agent
     person <-->|controls| view
@@ -76,7 +74,7 @@ flowchart TB
 
 ## Framework principles
 
-1. **Declare each capability once.** Derive the manifest and tool registration from the app definition. Have the local preview read the manifest to discover entry points and the actions each view can call. A developer must be able to add and preview a second authenticated workflow by editing only app code.
+1. **Declare each capability once.** Derive the manifest and tool registration from the app definition. Register independent features through `defineApp({ ...identity, features })`. A developer must be able to add and test a second authenticated workflow by editing only app code.
 2. **Use the same domain services from both interfaces.** Route a tap and the equivalent assistant action through the same server-side ownership, permission, and business-rule checks. Keep domain logic callable as ordinary application code. Exercise both paths for an authorized user and a user with insufficient permissions.
 3. **Make every write's outcome recoverable.** Return a validated structured result and a useful text fallback. If only the summary fails after a write commits, preserve the successful result. If delivery is interrupted, let the caller recover the outcome from the server and retry the same operation safely. Test both cases and verify that the effect occurs once.
 4. **Make the profile independently implementable.** Express structural rules in the published schema, including the requirement for at least one entry point. Document cross-reference rules and publish valid and invalid fixtures other implementations can run with their own tools. Infer action and view names from the TypeScript app definition so authors catch misspellings at compile time. Validate external manifests at runtime.
@@ -98,13 +96,15 @@ Build toward an open-source release with a backend-agnostic profile. Keep its co
 
 Make it straightforward to define, run, inspect, and publish an app. Give developers one place to connect existing components, service functions, and schemas to the task's state and permissions. Let them inspect the generated manifest and tool schemas.
 
-Provide a local dev loop that exercises the app in a test host and shows which actions ran, who initiated them, and how state changed.
+Keep the SDK focused on the profile, task contracts, action dispatch and host adapters. Keep host simulation in tests. Product integrations in `tests/fixtures/` are private consumers. The standalone starter serves its manifest and MCP endpoint. Hosts render views obtained through MCP.
 
-For interactive changes, run `pnpm setup` followed by `pnpm dev`. Open `/preview`, perform the task as a person, continue it as the assistant and reopen it. Assert the saved result and an unaffected resource. For tasks with a `taskId`, test two windows on the same account. Preserve the original task and target on refresh. Wait for visible state or a protocol response in the test. Keep a fresh database and credentials for each case. The [browser tests](tests/lunch.spec.ts) show the same procedure against a packed release.
+For interactive changes, run `pnpm test:e2e`. The [browser tests](tests/lunch.spec.ts) use the official MCP Apps bridge to render the packed view in an isolated frame. Drive a choice in the view, continue with a separate MCP client and reopen the task. Verify the saved result and an unaffected resource. For scoped tasks, keep two tasks open on one account. Wait for a visible change or protocol response. Use fresh credentials and a fresh database per run.
 
 Support coding agents as app authors. The standalone starter carries its own `AGENTS.md`. An author can inspect the generated JSON manifest, run a scoped test and verify a workflow from the same checkout a human uses. Keep app authoring in TypeScript. The cart demonstrates React and the pickup task demonstrates plain DOM controls. Use the published fixtures to evaluate implementations in other languages, including Rust. [Framework design references](docs/framework-design.md)
 
 ## Engineering standards
+
+Keep contracts independent of transports and renderers. Compose services in the server entry point. Each feature depends only on the operations it calls. Test it with an alternate implementation when a service boundary changes.
 
 Build Wand as a maintained framework from the first release. Keep the first release to one supported host and backend integration, with documented support and the same quality bar as later releases.
 

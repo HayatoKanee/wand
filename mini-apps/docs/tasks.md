@@ -42,9 +42,9 @@ A view returns a control or a list of controls. Options can be strings or object
 
 ## Connect the service and view
 
-1. On the server, call [`bindTask`](../examples/lunch/src/pickup/feature.ts) from `@wand/sdk` with the task, an entry title, `readHtml`, a summary formatter, an `open` handler and a handler for every write. Give each handler its own permission and description. Pass the returned actions, views and entries to [`defineApp`](../examples/lunch/src/server/lunch-app.ts). The generated entry uses the task name as its view key. [Profile 0.1](mini-app-profile.md) stays the same.
-2. In the [browser entry](../examples/lunch/widget/pickups/main.ts), import `mountTask` from `@wand/sdk/dom` and call `mountTask(root, pickup)`. It connects through the MCP Apps bridge and returns a cleanup function. The DOM view needs no React runtime. The example's Next.js test host still uses React.
-3. Set `tasks={[pickup]}` on `MiniAppPreview` in a [client component](../examples/lunch/app/preview/lunch-preview.tsx). Make a choice in the view. Use **Simulate assistant** to call the next tool and **Reopen view** to check the result. The raw tool inputs and results are available in **Inspect and call actions**.
+1. On the server, call [`bindTask`](../examples/lunch/src/pickup/feature.ts) from `@wand/sdk` with the task, an entry title, `readHtml`, a summary formatter, an `open` handler and a handler for every write. Give each handler its own permission and description. Add the returned feature to [`defineApp`](../examples/lunch/src/server/app.ts) using `features: [cart, pickups]`. The generated entry uses the task name as its view key. [Profile 0.1](mini-app-profile.md) stays the same.
+2. In the [browser entry](../examples/lunch/widget/pickups/main.ts), import `mountTask` from `@wand/sdk/dom` and call `mountTask(root, pickup)`. It connects through the MCP Apps bridge and returns a cleanup function. The DOM view needs no React runtime.
+3. Connect an MCP Apps host to the server. Call the launch tool, make a choice in the view and resume the task from a second client. The [consumer test](../tests/lunch.spec.ts) runs this sequence against the built package.
 
 ## Scope a selection
 
@@ -54,7 +54,7 @@ The DOM renderer offers a [model context update](https://github.com/modelcontext
 
 ## What happens on a retry
 
-The DOM renderer uses `createTaskSession` from `@wand/sdk/task`. Its `accept` method pins the first task ID, rejects results for other tasks and ignores older revisions. Call `session.resume()` to get the read tool and arguments for the pinned task. Its `choose` method takes a current control and a value and prepares the tool name and arguments. It adds the displayed revision and reuses the operation ID for the same request during the same mounted revision. A reload ends this local retry history.
+The DOM renderer uses `createTaskSession` from `@wand/sdk/task`. For a known task, `createTaskSession(task, { taskId })` pins the ID before the first result. A new task pins the ID from its first valid result. The `accept` method rejects results for other tasks and ignores older revisions. Call `session.resume()` to get the read tool and arguments for the pinned task. Its `choose` method takes a current control and a value and prepares the tool name and arguments. It adds the displayed revision and reuses the operation ID for the same request during the same mounted revision. A reload ends this local retry history.
 
 The product service authenticates the caller, checks ownership and validates every write. The [pickup store](../examples/lunch/src/pickup/store.ts) saves a receipt with the change. Replaying the original request returns that receipt even after another edit. Reopen the task for current state. On an uncertain outcome after a reload, read the saved state before issuing a new operation.
 

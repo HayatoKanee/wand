@@ -26,6 +26,26 @@ export async function verifyAssets(dir) {
   const expected = await readFile(join(dir, "SHA256SUMS"), "utf8");
   if (expected !== (await checksums(dir)))
     throw new Error(`Expected both checksums for Wand ${version}.`);
+  const files = (file) =>
+    execFileSync("tar", ["-tzf", join(dir, file)], { encoding: "utf8" })
+      .trim()
+      .split("\n");
+  for (const path of files(sdkFile)) {
+    if (
+      /^package\/(?:dist\/preview|app\/|examples\/|tests?\/|widget\/)/.test(
+        path,
+      )
+    )
+      throw new Error(`Unexpected SDK module: ${path}`);
+  }
+  for (const path of files(starterFile)) {
+    if (
+      path.startsWith("wand-mini-app/app/") &&
+      !path.endsWith("/") &&
+      !/^wand-mini-app\/app\/api\/(mcp|profile)\/route\.ts$/.test(path)
+    )
+      throw new Error(`Unexpected starter route: ${path}`);
+  }
   const embedded = execFileSync("tar", [
     "-xOf",
     join(dir, starterFile),

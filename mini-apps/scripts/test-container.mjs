@@ -128,8 +128,8 @@ try {
   const registration = join(directory, "src/server/app.ts");
   const source = await readFile(registration, "utf8");
   const cartOnly = source.replace(
-    /pickupFeature\(new PickupStore[\s\S]*?\n\s*\),\n/,
-    "",
+    "features: [cart, pickups]",
+    "features: [cart]",
   );
   assert.notEqual(cartOnly, source, "Expected the pickup registration");
   await writeFile(registration, cartOnly);

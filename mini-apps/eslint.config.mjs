@@ -20,9 +20,40 @@ export default defineConfig(
     },
   },
   {
+    files: ["packages/wand/src/**/*.ts"],
+    ignores: ["packages/wand/src/{bearer,dom,mcp}.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "node:*",
+                "@modelcontextprotocol/*",
+                "react",
+                "react/*",
+                "react-dom",
+                "react-dom/*",
+                "next",
+                "next/*",
+                "./bearer.js",
+                "./dom.js",
+                "./mcp.js",
+              ],
+              message:
+                "Keep the app and task contracts independent of platform adapters.",
+            },
+          ],
+        },
+      ],
+      "no-restricted-globals": ["error", "window", "document", "process"],
+    },
+  },
+  {
     files: [
       "examples/lunch/widget/**/*.{ts,tsx}",
-      "apps/products/widget/**/*.{ts,tsx}",
+      "tests/fixtures/products/widget/**/*.{ts,tsx}",
     ],
     rules: {
       "no-restricted-imports": [

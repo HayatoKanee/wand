@@ -1,11 +1,34 @@
-# Wand mini-app SDK
+# @wand/sdk
 
-Define a product's capabilities as typed server actions and connect them to views for people and AI assistants. The SDK derives the portable profile, MCP tools, and interactive resource registrations from the same app definition.
+Define typed actions and views for an MCP App. Wand derives the app profile, MCP tools and view resources from one definition. Your server owns identity, permissions, task state and write receipts.
 
-For a task with versioned choices, import `defineTask` and `Select` from `@wand/sdk/task`. Call `bindTask` from `@wand/sdk` on the server and `mountTask` from `@wand/sdk/dom` in the browser. The pickup example uses this path without React in its widget. The cart shows a custom React view.
+```ts
+import { defineApp } from "@wand/sdk";
+import { createMcpHandlerForApp } from "@wand/sdk/mcp";
+import { authenticate, cart, pickups } from "./product.js";
 
-Spread `taskFields` into the state schema and `taskEditFields` into each write schema when people can have multiple tasks open at once. The server issues a UUID v4 on launch and looks up the task under the signed-in account on resume. The renderer keeps the task ID, displayed revision and retry ID with each choice. Use `createTaskSession` for a custom renderer.
+const app = defineApp({
+  id: "example.lunch",
+  title: "Lunch",
+  version: "1.0.0",
+  features: [cart, pickups],
+});
 
-The starter's `pnpm build:widget` runs `wand-build-views`. It turns `widget/<name>/index.html` and its client modules into `.wand/<name>/index.html` for the server to expose as an MCP Apps resource. Vite and `vite-plugin-singlefile` are optional build dependencies used by the starter.
+export const POST = createMcpHandlerForApp(app, { authenticate });
+```
 
-The 0.1 beta supports Node 24, TypeScript, Next.js 16, React 19 widgets, and hosts that implement the MCP Apps bridge. A text-only MCP client can use each action's text and structured results. Release assets include the SDK tarball, a standalone starter, and SHA-256 checksums. [Framework and setup](https://github.com/HayatoKanee/wand/tree/main/mini-apps) · [GitHub releases](https://github.com/HayatoKanee/wand/releases)
+Each feature supplies its own actions, views and entries. Duplicate names within a category fail at registration. An app can also declare those three maps directly. The generated [profile](https://github.com/HayatoKanee/wand/blob/main/mini-apps/docs/mini-app-profile.md) stays at version 0.1.
+
+| Import             | Responsibility                                                                                             |
+| ------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `@wand/sdk`        | Define actions, bind a task, assemble an app and validate profiles                                         |
+| `@wand/sdk/task`   | Describe choices and schemas with `defineTask` and `Select`. Use `createTaskSession` for a custom renderer |
+| `@wand/sdk/dom`    | Mount a task in an MCP Apps view with `mountTask(root, task)`                                              |
+| `@wand/sdk/mcp`    | Serve tools and HTML resources over HTTP                                                                   |
+| `@wand/sdk/bearer` | Authenticate configured Node.js test accounts                                                              |
+
+For tasks with multiple instances, spread `taskFields` into the state and `taskEditFields` into every write. The service issues a UUID v4 and verifies ownership on every call. When restoring a known task, use `createTaskSession(task, { taskId })` to check the first result against the requested ID. The DOM renderer reads the launch arguments from the host.
+
+The optional `wand-build-views` command bundles each `widget/<name>/index.html` into `.wand/<name>/index.html`. It requires Vite and `vite-plugin-singlefile`. The SDK has no React requirement.
+
+[Task guide](https://github.com/HayatoKanee/wand/blob/main/mini-apps/docs/tasks.md) · [Starter](https://github.com/HayatoKanee/wand/tree/main/mini-apps/examples/lunch) · [Beta releases](https://github.com/HayatoKanee/wand/releases)

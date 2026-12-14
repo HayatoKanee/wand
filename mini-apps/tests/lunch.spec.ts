@@ -1,9 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import {
-  Client,
-  StreamableHTTPClientTransport,
-} from "@modelcontextprotocol/client";
+import type { Client } from "@modelcontextprotocol/client";
+import { connect, createHost } from "./host.ts";
 import { cartSnapshotSchema } from "../examples/lunch/src/cart/contract.ts";
 import { pickupState } from "../examples/lunch/src/pickup/contract.ts";
 
@@ -15,19 +13,18 @@ test("the second authenticated workflow selects one pickup in its view and resum
   page,
   baseURL,
 }) => {
-  await page.goto("/preview");
-  await page.getByLabel("Entry point").selectOption("pickups");
-  await page.getByLabel("Local access token").fill(ownerToken);
-  await page.getByRole("button", { name: "Manage pickups" }).click();
-  const frame = page.frameLocator("iframe").frameLocator("iframe");
-  await frame.getByRole("button", { name: "Rice lunch" }).click();
-  await expect(
-    frame.getByRole("button", { name: "Rice lunch" }),
-  ).toHaveAttribute("aria-pressed", "true");
-  const owner = await connect(baseURL!, ownerToken),
-    other = await connect(baseURL!, otherToken),
-    reader = await connect(baseURL!, readOnlyToken);
+  const url = new URL("/api/mcp", baseURL);
+  const host = await createHost(page, url);
+  const frame = host.frame;
+  const widget = await connect(url, ownerToken, true);
+  const owner = await connect(url, ownerToken);
+  const other = await connect(url, otherToken);
+  const reader = await connect(url, readOnlyToken, true);
   try {
+    await host.open(widget, "pickups");
+    const rice = frame.getByRole("button", { name: "Rice lunch" });
+    await rice.click();
+    await expect(rice).toHaveAttribute("aria-pressed", "true");
     const read = async (c: Client, taskId?: string) => {
       const response = await c.callTool({
         name: "open_pickups",
@@ -44,9 +41,11 @@ test("the second authenticated workflow selects one pickup in its view and resum
     const taskId = await frame.locator("details code").innerText();
     const first = await read(owner, taskId),
       otherFirst = await read(other);
-    await expect(
-      page.getByText("Context received", { exact: false }),
-    ).toBeVisible();
+    await expect.poll(host.context).toEqual({
+      name: "open_pickups",
+      arguments: { taskId },
+      revision: first.revision,
+    });
     expect(
       (await other.callTool({ name: "open_pickups", arguments: { taskId } }))
         .isError,
@@ -70,18 +69,9 @@ test("the second authenticated workflow selects one pickup in its view and resum
         })
       ).isError,
     ).toBe(true);
-    await page.getByText("Inspect and call actions").click();
-    await page.getByText("Last structured result").click();
-    await expect(page.locator("details details pre").first()).toContainText(
-      `"selectedId": "${selected.id}"`,
-    );
-    await page.getByLabel("Agent action").selectOption(call.name);
-    await page
-      .getByRole("textbox", { name: "Arguments", exact: true })
-      .fill(JSON.stringify(edit));
-    await page.getByRole("button", { name: "Call as agent" }).click();
+    await host.deliver(await owner.callTool(call));
     await expect(frame.getByLabel("Pickup time")).toHaveValue("13:00");
-    await page.getByRole("button", { name: "Reopen view" }).click();
+    await host.open(widget, "pickups", { taskId });
     await expect(frame.getByLabel("Pickup time")).toHaveValue("13:00");
     const after = await read(owner, taskId);
     expect(after.reservations).toEqual(
@@ -95,11 +85,9 @@ test("the second authenticated workflow selects one pickup in its view and resum
     // A second open view changes the selection before the first submits a time.
     const second = await page.context().newPage();
     await second.setViewportSize({ width: 360, height: 760 });
-    await second.goto("/preview");
-    await second.getByLabel("Entry point").selectOption("pickups");
-    await second.getByLabel("Local access token").fill(ownerToken);
-    await second.getByRole("button", { name: "Manage pickups" }).click();
-    const alternate = second.frameLocator("iframe").frameLocator("iframe");
+    const otherHost = await createHost(second, url);
+    await otherHost.open(widget, "pickups");
+    const alternate = otherHost.frame;
     const noodles = alternate.getByRole("button", { name: "Noodle lunch" });
     await noodles.click();
     await expect(noodles).toHaveAttribute("aria-pressed", "true");
@@ -119,13 +107,19 @@ test("the second authenticated workflow selects one pickup in its view and resum
     await expect(
       frame.getByRole("button", { name: "Rice lunch" }),
     ).toHaveAttribute("aria-pressed", "true");
-    // The preview derives this assistant call from the same task, with no manual IDs.
-    const assistant = page.getByRole("region", { name: "Simulate assistant" });
-    await assistant.getByRole("button", { name: "12:30" }).click();
-    await expect(frame.getByLabel("Pickup time")).toHaveValue("12:30");
-    await expect(assistant.getByRole("listitem").nth(1)).toContainText(
-      "reschedule_pickup",
+    const refreshed = await read(owner, taskId);
+    await host.deliver(
+      await owner.callTool({
+        name: call.name,
+        arguments: {
+          ...edit,
+          time: "12:30",
+          revision: refreshed.revision,
+          operationId: randomUUID(),
+        },
+      }),
     );
+    await expect(frame.getByLabel("Pickup time")).toHaveValue("12:30");
     const saved = await read(owner, taskId);
     expect(saved.selectedId).toBe(selected.id);
     expect(saved.reservations).toEqual(
@@ -135,101 +129,94 @@ test("the second authenticated workflow selects one pickup in its view and resum
     );
     expect((await owner.callTool(call)).structuredContent).toEqual(after);
     expect(await read(owner, taskId)).toEqual(saved);
-    await second.getByRole("button", { name: "Reopen view" }).click();
+    await otherHost.open(widget, "pickups", { taskId: secondId });
     await expect(alternate.getByLabel("Pickup time")).toHaveValue("11:30");
     await expect(noodles).toHaveAttribute("aria-pressed", "true");
     expect(
-      await second.locator("body").evaluate((el) => el.scrollWidth),
+      await alternate.locator("body").evaluate((el) => el.scrollWidth),
     ).toBeLessThanOrEqual(360);
-    await second.getByRole("button", { name: "New task" }).click();
+    await otherHost.open(widget, "pickups");
     await expect(noodles).toHaveAttribute("aria-pressed", "false");
     await expect(alternate.getByLabel("Pickup time")).toHaveCount(0);
     expect((await read(owner, secondId)).selectedId).toBe(fresh.selectedId);
-    await second.reload();
-    await second.getByLabel("Entry point").selectOption("pickups");
-    await second.getByLabel("Local access token").fill(ownerToken);
-    await second.getByLabel("Task reference (optional)").fill(taskId);
-    await second.getByRole("button", { name: "Manage pickups" }).click();
+    await otherHost.open(widget, "pickups", { taskId });
     await expect(alternate.getByLabel("Pickup time")).toHaveValue("12:30");
     await expect(
       alternate.getByRole("button", { name: "Rice lunch" }),
     ).toHaveAttribute("aria-pressed", "true");
     await second.close();
-    await page.reload();
-    await page.getByLabel("Entry point").selectOption("pickups");
-    await page.getByLabel("Local access token").fill(readOnlyToken);
-    await page.getByRole("button", { name: "Manage pickups" }).click();
+    await host.open(reader, "pickups", { taskId });
     await frame.getByRole("button", { name: "Noodle lunch" }).click();
     await expect(frame.getByRole("alert")).toContainText("not authorized");
     expect(await read(owner, taskId)).toEqual(saved);
   } finally {
-    await Promise.all([owner.close(), other.close(), reader.close()]);
+    await Promise.all([
+      widget.close(),
+      owner.close(),
+      other.close(),
+      reader.close(),
+    ]);
   }
 });
-
-async function connect(url: string, token: string) {
-  const client = new Client({ name: "wand-conformance", version: "0.1.0" });
-  await client.connect(
-    new StreamableHTTPClientTransport(new URL("/api/mcp", url), {
-      requestInit: { headers: { Authorization: `Bearer ${token}` } },
-    }),
-  );
-  return client;
-}
 
 test("widget and agent edit the same authorized, resumable draft through MCP Apps", async ({
   page,
   request,
   baseURL,
 }) => {
-  await page.goto("/");
-  await page.getByLabel("Local access token").fill(ownerToken);
-  await page.getByRole("button", { name: "Open cart", exact: true }).click();
-  const cart = page
-    .frameLocator('iframe[title="Lunch cart sandbox"]')
-    .frameLocator('iframe[title="Lunch cart widget"]');
-  await expect(cart.getByText("£8.80", { exact: true })).toBeVisible();
-  await cart.getByRole("button", { name: "Add a portion" }).click();
-  await expect(cart.getByText("£15.60", { exact: true })).toBeVisible();
-
-  await page.getByRole("button", { name: "Read cart as agent" }).click();
-  await expect(page.getByRole("listitem").last()).toContainText(
-    /Agent.*open_cart.*£15\.60/,
-  );
-  await page.getByRole("button", { name: "Add a drink as agent" }).click();
-  await expect(page.getByRole("listitem").last()).toContainText(
-    /Agent.*update_cart.*£17\.10/,
-  );
-  await expect(cart.getByText("£17.10", { exact: true })).toBeVisible();
-  await expect(
-    cart.getByRole("checkbox", { name: /Add a drink/ }),
-  ).toBeChecked();
-
-  await page.getByRole("button", { name: "Reopen cart" }).click();
-  await expect(cart.getByText("£17.10", { exact: true })).toBeVisible();
-  await expect(cart.getByText("Saved draft · revision 2")).toBeVisible();
-  await page.reload();
-  await page.getByLabel("Local access token").fill(ownerToken);
-  await page.getByRole("button", { name: "Open cart", exact: true }).click();
-  await expect(cart.getByText("Saved draft · revision 2")).toBeVisible();
-
-  expect((await request.post("/api/mcp", { data: {} })).status()).toBe(401);
-  expect(
-    (
-      await request.post("/api/mcp", {
-        headers: {
-          Authorization: `Bearer ${ownerToken}`,
-          Origin: "https://unrelated.example",
-        },
-        data: {},
-      })
-    ).status(),
-  ).toBe(403);
-
-  const owner = await connect(baseURL!, ownerToken);
-  const other = await connect(baseURL!, otherToken);
-  const reader = await connect(baseURL!, readOnlyToken);
+  const url = new URL("/api/mcp", baseURL);
+  const host = await createHost(page, url);
+  const widget = await connect(url, ownerToken, true);
+  const owner = await connect(url, ownerToken);
+  const other = await connect(url, otherToken);
+  const reader = await connect(url, readOnlyToken);
   try {
+    await host.open(widget, "lunch");
+    const cart = host.frame;
+    await expect(cart.getByText("£8.80", { exact: true })).toBeVisible();
+    await cart.getByRole("button", { name: "Add a portion" }).click();
+    await expect(cart.getByText("£15.60", { exact: true })).toBeVisible();
+    const draft = await owner.callTool({ name: "open_cart", arguments: {} });
+    expect(draft.content).toContainEqual({
+      type: "text",
+      text: expect.stringContaining("£15.60"),
+    });
+    const { portions, revision } = cartSnapshotSchema.parse(
+      draft.structuredContent,
+    );
+    const changed = await owner.callTool({
+      name: "update_cart",
+      arguments: {
+        portions,
+        revision,
+        drink: true,
+        operationId: randomUUID(),
+      },
+    });
+    expect(changed.content).toContainEqual({
+      type: "text",
+      text: expect.stringContaining("£17.10"),
+    });
+    await host.deliver(changed);
+    await expect(cart.getByText("£17.10", { exact: true })).toBeVisible();
+    await expect(
+      cart.getByRole("checkbox", { name: /Add a drink/ }),
+    ).toBeChecked();
+    await host.open(widget, "lunch");
+    await expect(cart.getByText("Saved draft · revision 2")).toBeVisible();
+    await expect(cart.getByText("£17.10", { exact: true })).toBeVisible();
+    expect((await request.post("/api/mcp", { data: {} })).status()).toBe(401);
+    expect(
+      (
+        await request.post("/api/mcp", {
+          headers: {
+            Authorization: `Bearer ${ownerToken}`,
+            Origin: "https://unrelated.example",
+          },
+          data: {},
+        })
+      ).status(),
+    ).toBe(403);
     const result = await other.callTool({ name: "open_cart", arguments: {} });
     expect(cartSnapshotSchema.parse(result.structuredContent).totalPence).toBe(
       880,
@@ -274,6 +261,16 @@ test("widget and agent edit the same authorized, resumable draft through MCP App
       text: "Your draft has 1 portion and a drink. The total is £10.30 including delivery.",
     });
   } finally {
-    await Promise.all([owner.close(), other.close(), reader.close()]);
+    await Promise.all([
+      widget.close(),
+      owner.close(),
+      other.close(),
+      reader.close(),
+    ]);
   }
+});
+
+test("the starter only serves its API routes", async ({ request }) => {
+  for (const path of ["/", "/preview", "/sandbox"])
+    expect((await request.get(path)).status(), path).toBe(404);
 });

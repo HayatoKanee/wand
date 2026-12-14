@@ -1,16 +1,14 @@
-import { ActionError, defineAction, defineApp } from "@wand/sdk";
+import { ActionError, defineAction } from "@wand/sdk";
 import { z } from "zod";
 import {
   cartActions,
   cartEditSchema,
   cartSnapshotSchema,
   formatPrice,
-} from "../cart/contract.ts";
-import type { CartEdit, CartSnapshot } from "../cart/contract.ts";
-import { CartRuleError, lunchBudget, totalPence } from "../cart/domain.ts";
-import type { DraftCart } from "../cart/domain.ts";
-
-import type { pickupFeature } from "../pickup/feature.ts";
+} from "./contract.ts";
+import type { CartEdit, CartSnapshot } from "./contract.ts";
+import { CartRuleError, lunchBudget, totalPence } from "./domain.ts";
+import type { DraftCart } from "./domain.ts";
 
 interface CartStore {
   read(owner: string): DraftCart | Promise<DraftCart>;
@@ -30,17 +28,9 @@ function summary(cart: CartSnapshot): string {
   return `Your draft has ${portions}${cart.drink ? " and a drink" : ""}. The total is ${formatPrice(cart.totalPence)} including delivery.`;
 }
 
-export function defineLunchApp(
-  store: CartStore,
-  readView: () => Promise<string>,
-  pickups?: ReturnType<typeof pickupFeature>,
-) {
-  return defineApp({
-    id: "example.lunch",
-    title: "Lunch cart",
-    version: "0.2.0",
+export function cartFeature(store: CartStore, readView: () => Promise<string>) {
+  return {
     actions: {
-      ...pickups?.actions,
       [cartActions.open]: defineAction({
         description:
           "Open or resume your saved lunch cart and read its latest total and revision.",
@@ -71,7 +61,6 @@ export function defineLunchApp(
       }),
     },
     views: {
-      ...pickups?.views,
       cart: { title: "Lunch cart editor", readHtml: readView },
     },
     entries: {
@@ -82,7 +71,6 @@ export function defineLunchApp(
         view: "cart",
         actions: [cartActions.open, cartActions.edit],
       },
-      ...pickups?.entries,
     },
-  });
+  } as const;
 }

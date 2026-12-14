@@ -1,7 +1,12 @@
 import { App } from "@modelcontextprotocol/ext-apps";
 import type { CallToolResult } from "@modelcontextprotocol/client";
-import { createTaskSession } from "./task.js";
-import type { SelectControl, Task, TaskActions, TaskState } from "./task.js";
+import { createTaskSession } from "./task-session.js";
+import type {
+  SelectControl,
+  Task,
+  TaskActions,
+  TaskState,
+} from "./task-definition.js";
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string) {
   const node = document.createElement(tag);
@@ -60,7 +65,7 @@ export function mountTask<State extends TaskState, Actions extends TaskActions>(
   task: Task<string, State, string, Actions>,
 ) {
   const app = new App({ name: task.name, version: "0.1.0" }, {});
-  const session = createTaskSession(task);
+  let session: ReturnType<typeof createTaskSession> | undefined;
   const main = element("main");
   const choices = element("fieldset");
   choices.className = "wand-choices";
@@ -108,7 +113,8 @@ export function mountTask<State extends TaskState, Actions extends TaskActions>(
     void app.updateModelContext(hint).catch(() => {});
   }
   function update() {
-    refresh.disabled = choices.disabled = !connected || pending || closed;
+    refresh.disabled = choices.disabled =
+      !connected || pending || closed || !session;
     main.setAttribute("aria-busy", String(pending));
   }
   function display(
@@ -125,14 +131,15 @@ export function mountTask<State extends TaskState, Actions extends TaskActions>(
       return;
     }
     try {
-      const snapshot = session.accept(result.structuredContent);
+      const current = (session ??= createTaskSession(task));
+      const snapshot = current.accept(result.structuredContent);
       if (!snapshot) return;
       hasState = true;
       choices.replaceChildren(
         ...snapshot.controls.map((control) =>
           renderChoice(
             control,
-            (value) => void invoke(() => session.choose(control, value)),
+            (value) => void invoke(() => current.choose(control, value)),
           ),
         ),
       );
@@ -176,7 +183,21 @@ export function mountTask<State extends TaskState, Actions extends TaskActions>(
       }
     }
   }
-  refresh.onclick = () => void invoke(session.resume);
+  refresh.onclick = () => {
+    if (session) void invoke(session.resume);
+  };
+  app.ontoolinput = ({ arguments: input }) => {
+    if (closed || session) return;
+    try {
+      session = createTaskSession(task, input);
+      update();
+    } catch {
+      closed = true;
+      update();
+      status.textContent = "";
+      error.textContent = "The host supplied invalid task arguments.";
+    }
+  };
   app.ontoolresult = display;
   app.onteardown = () => {
     closed = true;

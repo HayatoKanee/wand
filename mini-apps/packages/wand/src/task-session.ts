@@ -1,0 +1,84 @@
+import type { z } from "zod";
+import { hasTaskId, taskFields, taskResume } from "./task-definition.js";
+import type {
+  SelectControl,
+  TaskActions,
+  TaskState,
+} from "./task-definition.js";
+
+/** The renderer consumes validated controls without needing each app's action types. */
+export interface RenderableTask {
+  readonly name: string;
+  readonly launch: string;
+  readonly state: TaskState;
+  readonly actions: TaskActions;
+  view(context: {
+    state: z.output<TaskState>;
+  }): SelectControl | readonly SelectControl[];
+}
+
+/** Keep one mounted view in sync with versioned results from either caller. */
+export function createTaskSession(
+  task: RenderableTask,
+  launch: z.input<typeof taskResume> = {},
+) {
+  const scoped = hasTaskId(task.state);
+  let revision = -1;
+  let taskId = taskResume.parse(launch).taskId;
+  if (taskId && !scoped) throw new Error("This task does not accept a taskId.");
+  let controls: readonly SelectControl[] = [];
+  const attempts = new Map<string, string>();
+
+  function accept(raw: unknown) {
+    const state = task.state.parse(raw);
+    const id = scoped
+      ? taskFields.taskId.parse("taskId" in state ? state.taskId : undefined)
+      : undefined;
+    if (taskId && id !== taskId)
+      throw new Error("This result belongs to another task.");
+    const next = state.revision;
+    if (!Number.isSafeInteger(next) || next < 0)
+      throw new Error("Invalid task revision.");
+    if (next < revision) return;
+    const view = task.view({ state });
+    const rendered: readonly SelectControl[] = Array.isArray(view)
+      ? view
+      : [view];
+    for (const control of rendered) {
+      if (!Object.hasOwn(task.actions, control.onSelect))
+        throw new Error("Unknown selection action.");
+    }
+    if (next > revision) attempts.clear();
+    taskId = id;
+    revision = next;
+    controls = rendered;
+    return { revision, controls, taskId };
+  }
+
+  function choose(control: SelectControl, value: string) {
+    const option = control.options.find((item) => item.value === value);
+    if (!controls.includes(control) || !option)
+      throw new Error("That choice is no longer available.");
+    const name = control.onSelect;
+    const key = JSON.stringify([name, option.input, revision]);
+    const operationId = attempts.get(key) ?? crypto.randomUUID();
+    const args: Record<string, unknown> = {
+      ...option.input,
+      ...(taskId && { taskId }),
+      revision,
+      operationId,
+    };
+    const schema = task.actions[name];
+    if (!Object.hasOwn(task.actions, name) || !schema?.safeParse(args).success)
+      throw new Error("Invalid choice arguments.");
+    attempts.set(key, operationId);
+    return { name, arguments: args };
+  }
+
+  function resume() {
+    if (scoped && !taskId) throw new Error("Open the task before resuming it.");
+    return { name: task.launch, arguments: taskId ? { taskId } : {} };
+  }
+
+  return { accept, choose, resume };
+}
