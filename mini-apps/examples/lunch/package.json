@@ -8,7 +8,8 @@
     "build": "pnpm build:widget && next build",
     "start": "next start --hostname 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test test/*.test.ts",
+    "verify": "pnpm typecheck && pnpm test && pnpm build:widget && node test/verify.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "2.4.0",

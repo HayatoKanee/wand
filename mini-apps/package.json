@@ -17,7 +17,8 @@
     "format": "prettier --write .",
     "typecheck": "pnpm --filter @wand/sdk build && pnpm --filter @wand/lunch typecheck && pnpm --filter @wand/products typecheck && tsc -p tsconfig.tests.json",
     "test": "pnpm --filter @wand/sdk test && pnpm --filter @wand/lunch test && pnpm --filter @wand/products test",
-    "test:e2e": "node scripts/verify-package.mjs"
+    "test:e2e": "node scripts/verify-package.mjs",
+    "verify": "pnpm --filter @wand/sdk build && pnpm --filter @wand/lunch verify"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

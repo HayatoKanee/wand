@@ -6,12 +6,13 @@ import {
   cartSnapshotSchema,
   formatPrice,
 } from "../src/cart/contract.ts";
-import type { CartSnapshot } from "../src/cart/contract.ts";
+import type { CartEdit, CartSnapshot } from "../src/cart/contract.ts";
 import "./style.css";
 
 function CartView() {
   const [cart, setCart] = useState<CartSnapshot>();
   const [writing, setWriting] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState<CartEdit>();
   const [problem, setProblem] = useState("");
   const [refreshProblem, setRefreshProblem] = useState("");
 
@@ -72,30 +73,29 @@ function CartView() {
     };
   }, [app, showResult, writing]);
 
-  async function edit(portions: number, drink: boolean) {
-    if (!app || !cart || writing) return;
+  async function save(edit: CartEdit) {
+    if (!app || writing) return;
     setWriting(true);
     setProblem("");
     try {
       const result = await app.callServerTool({
         name: cartActions.edit,
-        arguments: {
-          operationId: crypto.randomUUID(),
-          revision: cart.revision,
-          portions,
-          drink,
-        },
+        arguments: edit,
       });
-      if (!showResult(result)) {
+      if (result.isError) {
+        setUnconfirmed(undefined);
         const detail = result.content?.find((item) => item.type === "text");
         setProblem(
           detail?.type === "text"
             ? detail.text
             : "The cart could not be updated.",
         );
+      } else {
+        setUnconfirmed(showResult(result) ? undefined : edit);
       }
     } catch {
-      setProblem("The host connection could not save the edit.");
+      // The server may already have committed. A retry must send the original edit.
+      setUnconfirmed(edit);
     } finally {
       setWriting(false);
     }
@@ -115,6 +115,12 @@ function CartView() {
     );
   }
 
+  const { revision } = cart;
+  const retry = unconfirmed?.revision === revision ? unconfirmed : undefined;
+  const disabled = writing || !!retry;
+  const edit = (portions: number, drink: boolean) =>
+    save({ operationId: crypto.randomUUID(), revision, portions, drink });
+
   return (
     <main>
       <header>
@@ -126,7 +132,7 @@ function CartView() {
         <div className="stepper" role="group" aria-label="Portions">
           <button
             aria-label="Remove a portion"
-            disabled={writing || cart.portions === 1}
+            disabled={disabled || cart.portions === 1}
             onClick={() => void edit(cart.portions - 1, cart.drink)}
           >
             −
@@ -134,7 +140,7 @@ function CartView() {
           <output aria-label="Portion count">{cart.portions}</output>
           <button
             aria-label="Add a portion"
-            disabled={writing}
+            disabled={disabled}
             onClick={() => void edit(cart.portions + 1, cart.drink)}
           >
             +
@@ -148,7 +154,7 @@ function CartView() {
         <input
           type="checkbox"
           checked={cart.drink}
-          disabled={writing}
+          disabled={disabled}
           onChange={(event) => void edit(cart.portions, event.target.checked)}
         />
       </label>
@@ -159,6 +165,18 @@ function CartView() {
         <strong aria-live="polite">{formatPrice(cart.totalPence)}</strong>
       </div>
       <p className="revision">Saved draft · revision {cart.revision}</p>
+      {retry && (
+        <div role="alert">
+          We could not confirm that edit.{" "}
+          <button
+            type="button"
+            disabled={writing}
+            onClick={() => void save(retry)}
+          >
+            Retry edit
+          </button>
+        </div>
+      )}
       {problem || refreshProblem ? (
         <p role="alert">{problem || refreshProblem}</p>
       ) : null}

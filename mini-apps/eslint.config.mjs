@@ -21,7 +21,7 @@ export default defineConfig(
   },
   {
     files: ["packages/wand/src/**/*.ts"],
-    ignores: ["packages/wand/src/{bearer,dom,mcp}.ts"],
+    ignores: ["packages/wand/src/{bearer,dom,mcp,mcp-view}.ts"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -40,6 +40,7 @@ export default defineConfig(
                 "./bearer.js",
                 "./dom.js",
                 "./mcp.js",
+                "./mcp-view.js",
               ],
               message:
                 "Keep the app and task contracts independent of platform adapters.",

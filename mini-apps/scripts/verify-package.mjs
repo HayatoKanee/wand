@@ -1,7 +1,15 @@
 import { execFileSync, spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { createServer } from "node:net";
 import { startCatalog } from "../tests/fixtures/catalog.mjs";
 import { tmpdir } from "node:os";
@@ -13,6 +21,7 @@ import {
   starterFile as starter,
   verifyAssets,
 } from "./beta-assets.mjs";
+import { verifySdk } from "./verify-sdk.mjs";
 import { renamePickupView } from "./rename-pickup-view.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -49,6 +58,7 @@ try {
   if (!process.env.WAND_TEST_RELEASE_DIR) await pnpm(["beta:pack", release]);
   await verifyAssets(release);
   if (!comparison) {
+    await verifySdk(release, join(temporary, "sdk-only"), pnpm);
     const repeat = join(temporary, "repacked");
     await pnpm(["beta:pack", repeat]);
     // verifyAssets checks the downloaded bytes. Different zlib builds can encode
@@ -102,11 +112,14 @@ try {
           ],
           consumer,
         );
-        await pnpm(["setup"], consumer);
         if (suite === "lunch") {
-          await pnpm(["typecheck"], consumer);
-          await pnpm(["test"], consumer);
+          await pnpm(["verify"], consumer);
+          for (const path of [".env.local", ".wand/lunch.sqlite"])
+            await assert.rejects(stat(join(consumer, path)), {
+              code: "ENOENT",
+            });
         }
+        await pnpm(["setup"], consumer);
         const git = (...args) =>
           execFileSync("git", args, { cwd: consumer, encoding: "utf8" }).trim();
         git("init", "--quiet");
@@ -210,6 +223,7 @@ try {
           token: token(),
           permissions,
         };
+        const recovery = { id: "recovery", token: token(), permissions };
         const reader = {
           id: "alice",
           token: token(),
@@ -246,7 +260,13 @@ try {
             WAND_TEST_READER_TOKEN: reader.token,
             ...(isLunch
               ? {
-                  WAND_LUNCH_IDENTITIES: JSON.stringify([alice, bob, reader]),
+                  WAND_TEST_RECOVERY_TOKEN: recovery.token,
+                  WAND_LUNCH_IDENTITIES: JSON.stringify([
+                    alice,
+                    bob,
+                    reader,
+                    recovery,
+                  ]),
                   WAND_LUNCH_DB: join(temporary, `${suite}-${mode}.sqlite`),
                 }
               : {

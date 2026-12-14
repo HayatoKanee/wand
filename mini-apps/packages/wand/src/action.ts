@@ -66,7 +66,9 @@ export function defineAction<
       if (!parsed.success) throw new ActionError("Invalid action input.");
       const data = await output.parseAsync(await run(actor, parsed.data));
       try {
-        const text = summarize(data);
+        // A formatter may sort, redact or otherwise mutate its input before it fails.
+        // Keep the validated receipt independent of those presentation changes.
+        const text = summarize(structuredClone(data));
         if (!text.trim())
           throw new Error("An action must provide a text result.");
         return { data, text };

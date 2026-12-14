@@ -6,9 +6,7 @@ import { pickupFeature } from "../pickup/feature.ts";
 import { PickupStore } from "../pickup/store.ts";
 import { SqliteCartStore } from "./sqlite-cart.ts";
 
-const databasePath = resolve(
-  /* turbopackIgnore: true */ process.env.WAND_LUNCH_DB ?? ".wand/lunch.sqlite",
-);
+const databasePath = process.env.WAND_LUNCH_DB ?? ".wand/lunch.sqlite";
 const cart = cartFeature(new SqliteCartStore(databasePath), () =>
   readFile(resolve(".wand/widget/index.html"), "utf8"),
 );

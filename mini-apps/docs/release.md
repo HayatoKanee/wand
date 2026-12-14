@@ -9,7 +9,9 @@ Run the [verification commands](../README.md#verify-changes). Before installing,
 | Check                | What to look for                                                                                                                                                                       |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | TypeScript and Rust  | A scoped task has a task ID on each write. The schema and reference fixtures agree across languages.                                                                                   |
-| Fresh starter        | The starter installs from its own lockfile, passes its tests and opens both workflows in development and production.                                                                   |
+| SDK alone            | The [consumer](../tests/fixtures/sdk-consumer.ts) compiles and runs all six public import paths in a clean project with only the SDK and Zod as direct dependencies.                   |
+| Fresh starter        | Run `pnpm verify` before `pnpm setup`. The command checks the built views and both pickup writes in memory. The browser suite opens both workflows in development and production.      |
+| Interrupted writes   | Drop the first successful reply after a selection or cart edit. The retry sends the same arguments, including the operation ID, and the saved revision increases once.                 |
 | Two conversations    | Choose rice in A and noodles in B. Refresh the stale task A, move rice and verify the noodle time in B. Reload with A's task reference. Check the other account and a read-only actor. |
 | Integration fixtures | MYFATE returns the same cited section to both callers. JJSKIN uses separate synthetic credentials against the local catalog fixture.                                                   |
 | Local deployment     | The first container advertises the cart tools. A second deployment registers pickups. A renamed view, restart and retry preserve the cart and the pickup receipt.                      |
@@ -31,11 +33,11 @@ Connect an MCP Apps host to the authenticated starter endpoint. Use a disposable
 3. Verify that the assistant read the intended task ID and supplied the matching reservation, revision and operation ID. Reopen the task. Check both lunch times.
 4. Repeat with a second conversation. If the task is ambiguous, the assistant should ask for a selection. A reference host with manual calls tests the bridge. Record an actual model turn separately.
 
-### Historical result for beta.2
+### Reference host check for beta.4
 
 On December 14, 2026 the [MCP Apps basic-host v2.0.4](https://github.com/modelcontextprotocol/ext-apps/tree/v2.0.4/examples/basic-host) rendered the packed starter in Chromium. The test used the host's tool form and an isolated account. Playwright forwarded the loopback MCP requests to the production build with a synthetic bearer credential. The host and sandbox listened on loopback.
 
-Selecting rice produced a text context update with the task ID and revision. The host reopened that ID, submitted a move and read the result again. Rice showed 13:00 and noodles stayed at 11:30. This covers manual tool calls, rendering and context delivery. A live assistant choosing the correct task and an outside team extending its own deployment remain separate checks.
+Selecting rice produced a text context update with the task ID and revision. The host reopened that ID, submitted a move and read the result again. Rice showed 13:00 and noodles stayed at 11:30. The React cart reopened at £17.10 after adding a portion in the view and a drink through the host. This covers tool calls, rendering and context delivery. A live assistant choosing the correct task and an outside team extending its own deployment remain separate checks.
 
 ## Release decision
 

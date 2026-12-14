@@ -8,6 +8,99 @@ import { pickupState } from "../examples/lunch/src/pickup/contract.ts";
 const ownerToken = process.env.WAND_TEST_TOKEN!;
 const otherToken = process.env.WAND_TEST_OTHER_TOKEN!;
 const readOnlyToken = process.env.WAND_TEST_READER_TOKEN!;
+const recoveryToken = process.env.WAND_TEST_RECOVERY_TOKEN!;
+
+function interruptFirstReply(action: string) {
+  const attempts: unknown[] = [];
+  const afterCall: NonNullable<Parameters<typeof createHost>[2]> = (
+    name,
+    input,
+    reply,
+  ) => {
+    // Keep background refresh from settling the edit before the user retries.
+    if (name === "open_cart" && attempts.length === 1)
+      throw new Error("Still offline");
+    if (name !== action || reply.isError) return;
+    attempts.push(input);
+    if (attempts.length === 1) throw new Error("Lost reply after commit");
+  };
+  return { attempts, afterCall };
+}
+
+test("a pickup retry recovers the original selection after a lost reply", async ({
+  page,
+  baseURL,
+}) => {
+  const url = new URL("/api/mcp", baseURL);
+  const { attempts, afterCall } = interruptFirstReply("select_pickup");
+  const host = await createHost(page, url, afterCall);
+  const client = await connect(url, recoveryToken, true);
+  try {
+    await host.open(client, "pickups");
+    const rice = host.frame.getByRole("button", { name: "Rice lunch" });
+    await rice.click();
+    await expect(host.frame.getByRole("alert")).toContainText(
+      "Could not confirm",
+    );
+    await expect(rice).toHaveAttribute("aria-pressed", "false");
+    await expect(rice).toBeFocused();
+    await rice.press("Enter");
+    await expect(rice).toHaveAttribute("aria-pressed", "true");
+    await expect(rice).toBeFocused();
+    await expect(host.frame.getByRole("alert")).toBeHidden();
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]).toEqual(attempts[0]);
+    await host.frame.getByText("Task reference").click();
+    const taskId = await host.frame.locator("details code").innerText();
+    const result = await client.callTool({
+      name: "open_pickups",
+      arguments: { taskId },
+    });
+    const saved = pickupState.parse(result.structuredContent);
+    expect(saved.revision).toBe(1);
+    expect(
+      saved.reservations.find((r) => r.id === saved.selectedId)?.label,
+    ).toBe("Rice lunch");
+    expect(saved.reservations[0]).toMatchObject({
+      label: "Noodle lunch",
+      time: "11:30",
+    });
+  } finally {
+    await client.close();
+  }
+});
+
+test("a cart retry reuses the committed edit after a lost reply", async ({
+  page,
+  baseURL,
+}) => {
+  const url = new URL("/api/mcp", baseURL);
+  const { attempts, afterCall } = interruptFirstReply("update_cart");
+  const host = await createHost(page, url, afterCall);
+  const client = await connect(url, recoveryToken, true);
+  try {
+    await host.open(client, "lunch");
+    const add = host.frame.getByRole("button", { name: "Add a portion" });
+    await add.click();
+    const retry = host.frame.getByRole("button", { name: "Retry edit" });
+    await expect(retry).toBeEnabled();
+    await expect(add).toBeDisabled();
+    await retry.click();
+    await expect(host.frame.getByText("£15.60", { exact: true })).toBeVisible();
+    await expect(retry).toBeHidden();
+    await expect(add).toBeEnabled();
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]).toEqual(attempts[0]);
+    const result = await client.callTool({ name: "open_cart", arguments: {} });
+    expect(cartSnapshotSchema.parse(result.structuredContent)).toMatchObject({
+      portions: 2,
+      revision: 1,
+      totalPence: 1560,
+    });
+  } finally {
+    await client.close();
+  }
+});
 
 test("the second authenticated workflow selects one pickup in its view and resumes the agent's change", async ({
   page,

@@ -93,6 +93,26 @@ function deploy(tag) {
     stdio: "inherit",
   });
   images.push(image);
+  assert.equal(
+    docker("image", "inspect", "--format", "{{.Config.User}}", image),
+    "node",
+  );
+  docker(
+    "run",
+    "--rm",
+    "--network",
+    "none",
+    image,
+    "node",
+    "-e",
+    `
+    const fs = require("node:fs");
+    for (const path of ["test", "vendor", ".env.local", "node_modules/typescript", "node_modules/vite"]) {
+      if (fs.existsSync(path)) throw new Error("Unexpected build file in runtime image: " + path);
+    }
+    if (!fs.existsSync("server.js")) throw new Error("Missing production server.");
+  `,
+  );
   docker(
     "run",
     "-d",

@@ -1,0 +1,52 @@
+import { App } from "@modelcontextprotocol/ext-apps";
+import type { CallToolResult } from "@modelcontextprotocol/client";
+import type { TaskHost, TaskResponse } from "./task-controller.js";
+
+function response(
+  result: Pick<CallToolResult, "content" | "isError" | "structuredContent">,
+): TaskResponse {
+  if (!result.isError) return { value: result.structuredContent };
+  const detail = result.content?.find((item) => item.type === "text");
+  return {
+    error:
+      (detail?.type === "text" && detail.text) ||
+      "Unable to perform that action.",
+  };
+}
+
+/** Translate MCP Apps messages at the edge. Credentials and full state stay out of hints. */
+export function mcpViewHost(name: string, launch: string): TaskHost {
+  const app = new App({ name, version: "0.1.0" }, {});
+  return {
+    async connect(events) {
+      app.ontoolinput = (input) => events.input(input.arguments ?? {});
+      app.ontoolresult = (result) => events.result(response(result));
+      app.onteardown = () => {
+        events.stop();
+        return {};
+      };
+      await app.connect();
+    },
+    async call(command) {
+      return response(await app.callServerTool(command));
+    },
+    async share(taskId, revision) {
+      const supports = app.getHostCapabilities()?.updateModelContext;
+      if (supports?.structuredContent) {
+        await app.updateModelContext({
+          structuredContent: { name: launch, arguments: { taskId }, revision },
+        });
+      } else if (supports?.text) {
+        await app.updateModelContext({
+          content: [
+            {
+              type: "text",
+              text: `Resume with ${launch}({"taskId":"${taskId}"}) at revision ${revision}.`,
+            },
+          ],
+        });
+      }
+    },
+    close: () => app.close(),
+  };
+}

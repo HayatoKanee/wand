@@ -43,7 +43,15 @@ export async function connect(
 
 // A test transport for the official AppBridge. Only the resource HTML and
 // protocol messages cross into Chromium. HTTP credentials stay in Node.
-export async function createHost(page: Page, endpoint: URL) {
+export async function createHost(
+  page: Page,
+  endpoint: URL,
+  afterCall?: (
+    name: string,
+    input: Record<string, unknown> | undefined,
+    reply: CallToolResult,
+  ) => void,
+) {
   const profile = validateProfile(
     await (await fetch(new URL("profile", endpoint))).json(),
   );
@@ -106,7 +114,9 @@ export async function createHost(page: Page, endpoint: URL) {
     bridge = current;
     current.oncalltool = async ({ name, arguments: input }) => {
       assert.ok(entry.actions.includes(name), `Unexpected call to ${name}`);
-      return client.callTool({ name, arguments: input });
+      const reply = await client.callTool({ name, arguments: input });
+      afterCall?.(name, input, reply);
+      return reply;
     };
     current.onupdatemodelcontext = async ({ structuredContent }) => {
       if (generation === id) context = structuredContent;

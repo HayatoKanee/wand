@@ -36,15 +36,22 @@ In the public repository, start in `mini-apps/`. Use Node 24 and pnpm 12.8.1.
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
+pnpm verify
 pnpm setup
 pnpm dev
 ```
+
+`pnpm verify` builds both views and runs the starter's tests and MCP checks against an in-memory database. It works before you create any local credentials. `pnpm setup` creates the account for the development server.
 
 Inspect the generated profile at [`/api/profile`](http://127.0.0.1:3000/api/profile). Connect an MCP client to `http://127.0.0.1:3000/api/mcp` with the test bearer token in `examples/lunch/.env.local`. Keep the token private. Text clients can call the tools directly. An MCP Apps host can also read the HTML resource advertised on each launch tool and render it in its sandbox.
 
 The [standalone starter](examples/lunch/README.md) includes its own lockfile and the exact SDK archive. Run `pnpm beta:pack` to build both archives in `.wand/release/`. Verify the files against `SHA256SUMS` before installing. [Release process](docs/release.md)
 
-## Upgrade from beta.2
+## Upgrade to beta.4
+
+From beta.3, replace the SDK archive, update your lockfile and rebuild the views. The profile, tool inputs and database format are unchanged. Summary functions now receive a copy of the validated result. A failed formatter can no longer alter a saved receipt. Custom renderers can check `session.canResume` before enabling refresh. The starter's cart can retry an unconfirmed edit with its original operation ID.
+
+### Earlier versions
 
 Beta.3 removes `@wand/sdk/preview`, `@wand/sdk/preview/react` and `@wand/sdk/preview/sandbox`. Delete imports of these modules and the starter's host pages and sandbox route. Use an MCP Apps host for rendering. Keep the app's own widgets and the MCP and profile routes. The SDK no longer declares React as a peer. The Next.js starter still uses React.
 

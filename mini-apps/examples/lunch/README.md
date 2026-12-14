@@ -8,13 +8,21 @@ Use Node 24 and pnpm 12.8.1. In the extracted `wand-mini-app` directory, run
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
+pnpm verify
+```
+
+`pnpm verify` type-checks the app, runs the service tests, builds both views and calls the MCP handler. It uses a temporary account and an in-memory database. A successful run reports five tools and two entries, then confirms selection, rescheduling, retry, text fallback and resume.
+
+To connect a host, create a local account and start the server.
+
+```sh
 pnpm setup
 pnpm dev
 ```
 
 The server exposes two routes. Read the generated manifest with `curl -fsS http://127.0.0.1:3000/api/profile`. Connect an MCP client to `http://127.0.0.1:3000/api/mcp` with the bearer token in `.env.local`. Keep this test credential private. A text client can list and call the tools. A host with MCP Apps support can also request the launch tool's HTML resource and render it in its sandbox.
 
-Run `pnpm build:widget` after editing a view. Run `pnpm typecheck`, `pnpm test` and `pnpm build` to verify the application.
+Run `pnpm build:widget` after editing a view. Run `pnpm build` for a production build.
 
 ## Hand off a task
 
@@ -30,9 +38,11 @@ For a versioned choice, follow [the shared task](src/pickup/task.ts), [server bi
 
 Add a view at `widget/<name>/index.html` with a module script pointing to its entry file. `pnpm build:widget` discovers each immediate view directory and produces `.wand/<name>/index.html` for the corresponding `readHtml` callback. The starter's `widget/index.html` builds to `.wand/widget/index.html`.
 
-A retry with the same operation ID and input returns the original result, including after later changes. Use `open_cart({})` or `open_pickups({ taskId })` to get the current state. The starter upgrades existing SQLite cart databases in place and can recover receipts for earlier edits. The standalone `AGENTS.md` gives coding agents the setup and verification commands.
+If a reply is lost, repeat the pickup choice or use **Retry edit** in the cart. The view resends the same operation ID and input. The server returns the original result, including after later changes. Use `open_cart({})` or `open_pickups({ taskId })` to get the current state. The starter upgrades existing SQLite cart databases in place and can recover receipts for earlier edits. The standalone `AGENTS.md` gives coding agents the setup and verification commands.
 
 ## Deploy the product server
+
+The Docker build enables [Next.js standalone output](https://nextjs.org/docs/app/api-reference/config/next-config-js/output) with `WAND_STANDALONE=1`. The runtime image runs as the `node` user and includes the server, its traced dependencies, static assets and built views. Mount a volume writable by that user at `/data`.
 
 Build the container from the unpacked release. Give the server a persistent SQLite volume and set `WAND_LUNCH_IDENTITIES` in the deployment's secret store to an array of objects with `id`, a random 32-byte base64url `token`, and the permissions your account needs. The local setup shows the format. The server reads this configuration at startup. The team can replace the example authenticator in `app/api/mcp/route.ts` with its identity provider.
 

@@ -54,6 +54,8 @@ The DOM renderer offers a [model context update](https://github.com/modelcontext
 
 ## What happens on a retry
 
+The [controller](../packages/wand/src/task-controller.ts) manages pending calls and incoming results. The [MCP Apps adapter](../packages/wand/src/mcp-view.ts) exchanges messages with the host. The [DOM renderer](../packages/wand/src/dom.ts) keeps the saved choice visible during a request. A custom renderer can use `session.canResume` to disable refresh until a scoped task has an ID.
+
 The DOM renderer uses `createTaskSession` from `@wand/sdk/task`. For a known task, `createTaskSession(task, { taskId })` pins the ID before the first result. A new task pins the ID from its first valid result. The `accept` method rejects results for other tasks and ignores older revisions. Call `session.resume()` to get the read tool and arguments for the pinned task. Its `choose` method takes a current control and a value and prepares the tool name and arguments. It adds the displayed revision and reuses the operation ID for the same request during the same mounted revision. A reload ends this local retry history.
 
 The product service authenticates the caller, checks ownership and validates every write. The [pickup store](../examples/lunch/src/pickup/store.ts) saves a receipt with the change. Replaying the original request returns that receipt even after another edit. Reopen the task for current state. On an uncertain outcome after a reload, read the saved state before issuing a new operation.

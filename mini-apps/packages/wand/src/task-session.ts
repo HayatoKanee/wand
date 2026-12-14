@@ -80,5 +80,12 @@ export function createTaskSession(
     return { name: task.launch, arguments: taskId ? { taskId } : {} };
   }
 
-  return { accept, choose, resume };
+  return {
+    get canResume() {
+      return !scoped || taskId !== undefined;
+    },
+    accept,
+    choose,
+    resume,
+  };
 }

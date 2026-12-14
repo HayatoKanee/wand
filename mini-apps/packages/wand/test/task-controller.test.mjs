@@ -1,0 +1,188 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { z } from "zod";
+import { connectTask } from "../dist/task-controller.js";
+import {
+  defineTask,
+  Select,
+  taskFields,
+  taskEditFields,
+} from "../dist/task.js";
+
+const option = z.enum(["a", "b"]);
+const task = defineTask({
+  name: "selection",
+  title: "Selection",
+  launch: "read",
+  state: z.strictObject({ ...taskFields, option }),
+  actions: { select: z.strictObject({ ...taskEditFields, option }) },
+  view: ({ state }) =>
+    Select({
+      title: "Choice",
+      value: state.option,
+      options: option.options,
+      onSelect: "select",
+      input: (option) => ({ option }),
+    }),
+});
+const first = { taskId: crypto.randomUUID(), revision: 0, option: "a" };
+const next = { ...first, revision: 1, option: "b" };
+
+// An in-memory host exercises task lifetimes without a browser or MCP transport.
+async function mount(
+  t,
+  call = () => assert.fail("unexpected host call"),
+  overrides = {},
+) {
+  let events;
+  const frames = [];
+  const commands = [];
+  const refs = [];
+  let closes = 0;
+  const controller = connectTask(
+    task,
+    {
+      async connect(handlers) {
+        events = handlers;
+      },
+      async call(command) {
+        commands.push(command);
+        return call(command);
+      },
+      async share(taskId, revision) {
+        refs.push({ taskId, revision });
+      },
+      async close() {
+        closes++;
+      },
+      ...overrides,
+    },
+    (state) => frames.push(state),
+  );
+  t.after(() => controller.dispose());
+  await Promise.resolve();
+  return {
+    controller,
+    events,
+    commands,
+    refs,
+    get frame() {
+      return frames.at(-1);
+    },
+    get closes() {
+      return closes;
+    },
+  };
+}
+
+test("a committed edit can be retried with the same operation after delivery fails", async (t) => {
+  const receipts = new Map();
+  let effects = 0;
+  const host = await mount(t, ({ arguments: input }) => {
+    if (!receipts.has(input.operationId)) {
+      effects++;
+      receipts.set(input.operationId, next);
+      throw new Error("Delivery interrupted");
+    }
+    return { value: receipts.get(input.operationId) };
+  });
+  host.events.input({});
+  assert.equal(host.frame.canRefresh, false);
+  await host.controller.refresh();
+  assert.equal(host.commands.length, 0);
+  host.events.result({ value: first });
+  const [control] = host.frame.snapshot.controls;
+  await host.controller.choose(control, "b");
+  assert.match(host.frame.error, /retry/);
+  assert.equal(host.frame.pending, false);
+  assert.equal(host.frame.snapshot.revision, first.revision);
+  await host.controller.choose(control, "b");
+  assert.equal(effects, 1);
+  assert.equal(host.commands.length, 2);
+  assert.deepEqual(host.commands[0], host.commands[1]);
+  assert.equal(host.frame.snapshot.revision, next.revision);
+  assert.equal(host.frame.error, "");
+  assert.deepEqual(
+    host.refs,
+    [first, next].map(({ taskId, revision }) => ({ taskId, revision })),
+  );
+});
+
+test("a new assistant result supersedes an older in-flight call and its late error", async (t) => {
+  for (const late of [{ value: first }, { error: "Old failure" }]) {
+    const delivery = Promise.withResolvers();
+    const host = await mount(t, () => delivery.promise);
+    host.events.result({ value: first });
+    assert.equal(host.frame.canRefresh, true);
+    const refreshing = host.controller.refresh();
+    await host.controller.choose(host.frame.snapshot.controls[0], "b");
+    await host.controller.refresh();
+    assert.equal(host.commands.length, 1);
+    assert.equal(host.frame.pending, true);
+    host.events.result({ value: next });
+    delivery.resolve(late);
+    await refreshing;
+    assert.equal(host.frame.snapshot.revision, next.revision);
+    assert.equal(host.frame.error, "");
+    assert.equal(host.frame.pending, false);
+  }
+});
+
+test("resume stays pinned across malformed and unrelated responses", async (t) => {
+  const host = await mount(t, () => ({ value: first }), {
+    async share() {
+      throw new Error("Optional hints are unavailable");
+    },
+  });
+  host.events.input({ taskId: first.taskId });
+  assert.equal(host.frame.canRefresh, true);
+  host.events.result({ value: { ...next, taskId: crypto.randomUUID() } });
+  assert.match(host.frame.error, /Refresh/);
+  assert.equal(host.frame.snapshot, undefined);
+  await host.controller.refresh();
+  assert.deepEqual(host.commands, [
+    { name: "read", arguments: { taskId: first.taskId } },
+  ]);
+  assert.equal(host.frame.snapshot.taskId, first.taskId);
+  assert.equal(host.frame.error, "");
+  host.events.result({ value: {} });
+  assert.equal(host.frame.snapshot.taskId, first.taskId);
+  assert.match(host.frame.error, /Refresh/);
+});
+
+test("a closed task ignores later calls, pending responses and context updates", async (t) => {
+  const delivery = Promise.withResolvers();
+  const host = await mount(t, () => delivery.promise);
+  host.events.result({ value: first });
+  const pending = host.controller.choose(host.frame.snapshot.controls[0], "b");
+  host.events.stop();
+  const closed = host.frame;
+  assert.equal(closed.enabled, false);
+  assert.equal(closed.pending, false);
+  host.events.result({ value: next });
+  delivery.resolve({ value: next });
+  await pending;
+  await host.controller.refresh();
+  host.controller.dispose();
+  host.controller.dispose();
+  assert.equal(host.frame, closed);
+  assert.equal(host.closes, 1);
+  assert.equal(host.refs.length, 1);
+  assert.equal(host.commands.length, 1);
+});
+
+test("invalid launch arguments and a failed connection cannot start an edit", async (t) => {
+  const host = await mount(t);
+  host.events.input({ taskId: "wrong" });
+  host.events.result({ value: first });
+  assert.equal(host.frame.snapshot, undefined);
+  assert.match(host.frame.error, /invalid task arguments/);
+  assert.equal(host.frame.enabled, false);
+  const failed = await mount(t, undefined, {
+    async connect() {
+      throw new Error("Disconnected");
+    },
+  });
+  assert.match(failed.frame.error, /connect/);
+  assert.equal(failed.frame.enabled, false);
+});

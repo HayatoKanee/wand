@@ -10,7 +10,9 @@ The current test opens two tasks on the same account, changes the selection in e
 
 ## Two-task run with the DOM view
 
-On December 14, 2026, both routes passed the same two-window test using the 0.1.0-beta.2 starter. Wand took 11.2 seconds from installation to a passing test. The mcp-use route took 8.5 seconds. Wand ran first, both used a warm local store, and the comparison ran alongside a container build. A single run is useful for reproducing the workflow. It cannot establish a speed advantage.
+On December 14, 2026, both routes passed the same two-window test using the 0.1.0-beta.4 starter. Wand took 5.3 seconds from installation to a passing test. The mcp-use route took 5.4 seconds. Wand ran first and both used a warm local store. This single run cannot establish a speed advantage.
+
+Wand added a [45-line pickup binding](../../examples/lunch/src/pickup/feature.ts) and reused the existing [10-line HTTP route](../../examples/lunch/app/api/mcp/route.ts) and view builder. The comparison uses a [104-line pickup route](route.ts.template), a [21-line view build](build-view.mjs) and a [5-line Next.js config](next.config.ts.template). These counts include imports and exclude blank lines. Both runs use Wand’s task description, renderer and manifest. The counts describe the integration work in this fixture.
 
 ## Recorded run with the original React pickup view
 

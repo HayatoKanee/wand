@@ -72,6 +72,38 @@ test("a committed write keeps its structured receipt when the summary fails", as
   }
 });
 
+test("a formatter cannot mutate the validated receipt, even before a failure", async () => {
+  for (const fail of [false, true]) {
+    let writes = 0;
+    const action = defineAction({
+      description: "Save a list",
+      effect: "write",
+      permission: "save",
+      input,
+      output: z.strictObject({
+        receipt: z.object({ revision: z.int(), items: z.array(z.string()) }),
+      }),
+      run: () => ({ receipt: { revision: ++writes, items: ["b", "a"] } }),
+      summarize({ receipt }) {
+        receipt.items.sort();
+        receipt.revision = 99;
+        if (fail) throw new Error("Formatting failed");
+        return receipt.items.join(", ");
+      },
+    });
+    const result = await action.invoke(
+      { id: "test", permissions: ["save"] },
+      {},
+    );
+    assert.deepEqual(result.data, {
+      receipt: { revision: 1, items: ["b", "a"] },
+    });
+    assert.equal(writes, 1);
+    if (fail) assert.match(result.text, /change was saved/i);
+    else assert.equal(result.text, "a, b");
+  }
+});
+
 test("the exported schema independently validates the derived profile", async () => {
   const schema = JSON.parse(
     await readFile(new URL("../profile.schema.json", import.meta.url), "utf8"),
