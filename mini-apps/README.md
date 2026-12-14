@@ -80,7 +80,7 @@ node scripts/test-container.mjs
 cargo test --locked --manifest-path crates/wand-check/Cargo.toml
 ```
 
-The browser suite verifies the tarballs and installs the SDK into clean copies of the lunch and product apps. It checks the widget and text-only MCP paths against Next.js development and production servers, with separate test credentials and SQLite databases. JJSKIN tests use a local Developer API fixture, and MYFATE tests use the published-content snapshot. The container check deploys a cart, enables pickups in app code, renames its view and replays a saved change after restarting. Run `pnpm schema` after changing the profile shape. [Release checks](docs/release.md)
+The browser suite verifies the tarballs and installs the SDK into clean copies of the lunch and product apps. It checks the widget and text-only MCP paths against Next.js development and production servers, with separate test credentials and SQLite databases. JJSKIN tests use a local Developer API fixture, and MYFATE tests use the published-content snapshot. The container check deploys a cart, enables pickups in app code, renames its view and replays a saved change after restarting. Run `pnpm schema` after changing the profile shape. If the SDK archive or starter dependencies change, run `pnpm beta:lock` and review the updated starter lockfile before packing. [Release checks](docs/release.md)
 
 ## Join the project
 

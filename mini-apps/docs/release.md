@@ -14,6 +14,12 @@ Run the [verification commands](../README.md#verify-changes). Both the browser a
 | Product apps        | MYFATE returns the same cited section to both callers. JJSKIN uses separate synthetic credentials against the local catalog fixture.                                                   |
 | Local deployment    | The first container advertises the cart tools. A second deployment registers pickups. A renamed view, restart and retry preserve the cart and the pickup receipt.                      |
 
+## Rebuild the same files
+
+The framework and standalone starter have separate lockfiles. Normal packaging reads [the starter lockfile](../scripts/starter/pnpm-lock.yaml) offline and checks the SDK tarball integrity. The browser suite repacks into an empty directory and compares the two sets of checksums. File timestamps and local filesystem metadata stay out of the release.
+
+After changing the SDK tarball, the starter dependencies or the package manager version, run `pnpm beta:lock` from the framework workspace. Review the resulting dependency changes and commit the updated lockfile with the source. Then run `pnpm beta:pack` and the clean consumer checks. Teams working inside an extracted starter use its own lockfile as usual.
+
 ## Try another host
 
 Connect an MCP Apps host to the authenticated starter endpoint. Use a disposable account and an empty database. Record the host name and version, candidate commit and whether context updates are supported. Keep credentials out of screenshots and test results.

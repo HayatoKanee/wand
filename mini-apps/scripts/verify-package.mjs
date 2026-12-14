@@ -47,6 +47,15 @@ try {
   const release = process.env.WAND_TEST_RELEASE_DIR ?? temporary;
   if (!process.env.WAND_TEST_RELEASE_DIR) await pnpm(["beta:pack", release]);
   await verifyAssets(release);
+  if (!comparison) {
+    const repeat = join(temporary, "repacked");
+    await pnpm(["beta:pack", repeat]);
+    assert.equal(
+      await readFile(join(repeat, "SHA256SUMS"), "utf8"),
+      await readFile(join(release, "SHA256SUMS"), "utf8"),
+      "Repacking the same checkout must reproduce both archives.",
+    );
+  }
   const generated = new Set([
     ".next",
     ".wand",

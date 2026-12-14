@@ -7,6 +7,7 @@
     "node": ">=24 <25"
   },
   "scripts": {
+    "beta:lock": "node scripts/pack-beta.mjs --update-lock",
     "beta:pack": "node scripts/pack-beta.mjs",
     "setup": "node scripts/setup-local.mjs",
     "dev": "pnpm --filter @wand/sdk build && pnpm --filter @wand/lunch dev",
@@ -28,6 +29,7 @@
     "eslint": "10.14.0",
     "globals": "17.14.0",
     "prettier": "3.9.10",
+    "tar": "8.1.8",
     "typescript": "5.9.3",
     "typescript-eslint": "8.72.2"
   }

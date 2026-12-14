@@ -21,7 +21,7 @@ The first release uses the host's sandboxed HTML view and text tools. A future m
 | Versioned selection tasks | [Task guide](docs/tasks.md), [shared description](packages/wand/src/task.ts), [server bindings](packages/wand/src/bind-task.ts) and [DOM renderer](packages/wand/src/dom.ts) | Run the SDK tests and the two-window pickup scenario in `pnpm test:e2e`. Keep the shared module free of browser and server imports. |
 | Independent profile validation | [Rust CLI](crates/wand-check/README.md) and [fixtures](packages/wand/fixtures) | Run `cargo test --locked --manifest-path crates/wand-check/Cargo.toml` alongside SDK profile tests. |
 | A product workflow | [Pickup service and actions](examples/lunch/src/pickup), [MYFATE and JJSKIN services](apps/products/src/server) | Run `pnpm --filter @wand/lunch test` or `pnpm --filter @wand/products test` for the app you changed. |
-| What an external team installs | [Release packer](scripts/pack-beta.mjs) and [clean-consumer tests](scripts/verify-package.mjs) | `pnpm beta:pack` creates the archives. Run `pnpm test:e2e` to install and exercise a fresh copy. |
+| What an external team installs | [Release packer](scripts/pack-beta.mjs) and [clean-consumer tests](scripts/verify-package.mjs) | After SDK archive or starter dependency changes, run `pnpm beta:lock` and review the starter lockfile. `pnpm beta:pack` creates the archives. Run `pnpm test:e2e` to install and exercise a fresh copy. |
 
 ## Product model
 

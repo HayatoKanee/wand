@@ -1,4 +1,6 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { create } from "tar";
 import {
   checksums,
   sdkFile,
@@ -21,7 +23,12 @@ import { basename, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const dest = resolve(process.argv[2] ?? join(root, ".wand/release"));
+const updateLock = process.argv[2] === "--update-lock";
+const lock = join(root, "scripts/starter/pnpm-lock.yaml");
+const dest = resolve(
+  (updateLock ? process.argv[3] : process.argv[2]) ??
+    join(root, ".wand/release"),
+);
 await mkdir(dest, { recursive: true });
 const temp = await mkdtemp(join(tmpdir(), "wand-package-"));
 const starter = join(temp, "wand-mini-app");
@@ -91,19 +98,46 @@ try {
     join(starter, "package.json"),
     JSON.stringify(app, null, 2) + "\n",
   );
-  pnpm(
-    ["install", "--lockfile-only", "--ignore-scripts", "--prefer-offline"],
-    starter,
+  const starterLock = join(starter, "pnpm-lock.yaml");
+  if (updateLock) {
+    pnpm(["install", "--lockfile-only", "--ignore-scripts"], starter);
+  } else {
+    await cp(lock, starterLock);
+    const digest = createHash("sha512")
+      .update(await readFile(join(assets, sdkFile)))
+      .digest("base64");
+    // A frozen install alone can reuse a cached file dependency after a local SDK edit.
+    if (!(await readFile(starterLock, "utf8")).includes("sha512-" + digest))
+      throw new Error(
+        "The packed SDK changed. Run pnpm beta:lock and review the starter lockfile.",
+      );
+    pnpm(
+      [
+        "install",
+        "--lockfile-only",
+        "--frozen-lockfile",
+        "--offline",
+        "--ignore-scripts",
+      ],
+      starter,
+    );
+  }
+  await create(
+    {
+      cwd: temp,
+      file: join(assets, starterFile),
+      gzip: { level: 9 },
+      portable: true,
+      mtime: new Date("2000-01-01T00:00:00Z"),
+      onWriteEntry(entry) {
+        entry.mode = entry.type === "Directory" ? 0o755 : 0o644;
+      },
+    },
+    ["wand-mini-app"],
   );
-  execFileSync("tar", [
-    "-czf",
-    join(assets, starterFile),
-    "-C",
-    temp,
-    "wand-mini-app",
-  ]);
   await writeFile(join(assets, "SHA256SUMS"), await checksums(assets));
   await verifyAssets(assets);
+  if (updateLock) await cp(starterLock, lock);
   for (const name of [sdkFile, starterFile, "SHA256SUMS"])
     await rename(join(assets, name), join(dest, name));
   console.log(`Beta assets written to ${dest}`);
