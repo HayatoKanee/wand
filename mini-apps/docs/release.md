@@ -16,7 +16,9 @@ Run the [verification commands](../README.md#verify-changes). Both the browser a
 
 ## Rebuild the same files
 
-The framework and standalone starter have separate lockfiles. Normal packaging uses a frozen [starter lockfile](../scripts/starter/pnpm-lock.yaml) and checks the SDK tarball integrity. On a new machine pnpm can fetch registry metadata to verify its supply-chain rules. It keeps the locked dependency versions. The browser suite repacks into an empty directory and compares the two sets of checksums. File timestamps and local filesystem metadata stay out of the release.
+The framework and standalone starter have separate lockfiles. Normal packaging uses a frozen [starter lockfile](../scripts/starter/pnpm-lock.yaml) and checks the SDK tarball integrity. On a new machine pnpm can fetch registry metadata to verify its supply-chain rules. It keeps the locked dependency versions.
+
+Always verify downloads against the `SHA256SUMS` from that build. The browser suite then repacks into an empty directory and compares the uncompressed tar streams byte for byte. This catches changed files and metadata while allowing different versions of zlib to compress identical content differently.
 
 After changing the SDK tarball, the starter dependencies or the package manager version, run `pnpm beta:lock` from the framework workspace. Review the resulting dependency changes and commit the updated lockfile with the source. Then run `pnpm beta:pack` and the clean consumer checks. Teams working inside an extracted starter use its own lockfile as usual.
 

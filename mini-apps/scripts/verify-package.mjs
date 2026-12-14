@@ -7,6 +7,7 @@ import { createServer as createHttpServer } from "node:http";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
 import {
   sdkFile as tarball,
   starterFile as starter,
@@ -50,11 +51,16 @@ try {
   if (!comparison) {
     const repeat = join(temporary, "repacked");
     await pnpm(["beta:pack", repeat]);
-    assert.equal(
-      await readFile(join(repeat, "SHA256SUMS"), "utf8"),
-      await readFile(join(release, "SHA256SUMS"), "utf8"),
-      "Repacking the same checkout must reproduce both archives.",
-    );
+    // verifyAssets checks the downloaded bytes. Different zlib builds can encode
+    // the same tar stream differently, so compare every byte inside the gzip layer.
+    for (const file of [tarball, starter]) {
+      const unpack = async (dir) => gunzipSync(await readFile(join(dir, file)));
+      const expected = await unpack(release);
+      assert.ok(
+        expected.equals(await unpack(repeat)),
+        `Repacking changed the contents of ${file}.`,
+      );
+    }
   }
   const generated = new Set([
     ".next",
