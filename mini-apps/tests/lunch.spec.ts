@@ -28,16 +28,33 @@ test("the second authenticated workflow selects one pickup in its view and resum
     other = await connect(baseURL!, otherToken),
     reader = await connect(baseURL!, readOnlyToken);
   try {
-    const read = async (c: Client) =>
-      pickupState.parse(
-        (await c.callTool({ name: "open_pickups", arguments: {} }))
-          .structuredContent,
-      );
-    const first = await read(owner),
+    const read = async (c: Client, taskId?: string) => {
+      const response = await c.callTool({
+        name: "open_pickups",
+        arguments: taskId ? { taskId } : {},
+      });
+      const state = pickupState.parse(response.structuredContent);
+      expect(response.content).toContainEqual({
+        type: "text",
+        text: expect.stringContaining(state.taskId),
+      });
+      return state;
+    };
+    await frame.getByText("Task reference").click();
+    const taskId = await frame.locator("details code").innerText();
+    const first = await read(owner, taskId),
       otherFirst = await read(other);
+    await expect(
+      page.getByText("Context received", { exact: false }),
+    ).toBeVisible();
+    expect(
+      (await other.callTool({ name: "open_pickups", arguments: { taskId } }))
+        .isError,
+    ).toBe(true);
     const selected = first.reservations.find((r) => r.id === first.selectedId)!;
     expect(selected.label).toBe("Rice lunch");
     const edit = {
+      taskId,
       reservationId: selected.id,
       time: "13:00",
       revision: first.revision,
@@ -54,6 +71,10 @@ test("the second authenticated workflow selects one pickup in its view and resum
       ).isError,
     ).toBe(true);
     await page.getByText("Inspect and call actions").click();
+    await page.getByText("Last structured result").click();
+    await expect(page.locator("details details pre").first()).toContainText(
+      `"selectedId": "${selected.id}"`,
+    );
     await page.getByLabel("Agent action").selectOption(call.name);
     await page
       .getByRole("textbox", { name: "Arguments", exact: true })
@@ -62,21 +83,85 @@ test("the second authenticated workflow selects one pickup in its view and resum
     await expect(frame.getByLabel("Pickup time")).toHaveValue("13:00");
     await page.getByRole("button", { name: "Reopen view" }).click();
     await expect(frame.getByLabel("Pickup time")).toHaveValue("13:00");
-    const after = await read(owner);
+    const after = await read(owner, taskId);
     expect(after.reservations).toEqual(
       first.reservations.map((r) =>
         r.id === selected.id ? { ...r, time: "13:00" } : r,
       ),
     );
     expect((await owner.callTool(call)).structuredContent).toEqual(after);
-    expect(await read(other)).toEqual(otherFirst);
+    expect(await read(other, otherFirst.taskId)).toEqual(otherFirst);
+
+    // A second open view changes the selection before the first submits a time.
+    const second = await page.context().newPage();
+    await second.setViewportSize({ width: 360, height: 760 });
+    await second.goto("/preview");
+    await second.getByLabel("Entry point").selectOption("pickups");
+    await second.getByLabel("Local access token").fill(ownerToken);
+    await second.getByRole("button", { name: "Manage pickups" }).click();
+    const alternate = second.frameLocator("iframe").frameLocator("iframe");
+    const noodles = alternate.getByRole("button", { name: "Noodle lunch" });
+    await noodles.click();
+    await expect(noodles).toHaveAttribute("aria-pressed", "true");
+    await alternate.getByText("Task reference").click();
+    const secondId = await alternate.locator("details code").innerText();
+    expect(secondId).not.toBe(taskId);
+    const fresh = await read(owner, secondId);
+    expect(fresh.selectedId).toBe(first.reservations[0]!.id);
+    expect((await read(owner)).selectedId).toBeNull();
+    await frame.getByLabel("Pickup time").selectOption("12:30");
+    await expect(frame.getByRole("alert")).toContainText("changed");
+    await expect(frame.getByLabel("Pickup time")).toHaveValue("13:00");
+    expect(await read(owner, secondId)).toEqual(fresh);
+    await frame.getByRole("button", { name: "Refresh" }).click();
+    await expect(frame.getByRole("alert")).toBeHidden();
+    await expect(frame.getByLabel("Pickup time")).toHaveValue("13:00");
+    await expect(
+      frame.getByRole("button", { name: "Rice lunch" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    // The preview derives this assistant call from the same task, with no manual IDs.
+    const assistant = page.getByRole("region", { name: "Simulate assistant" });
+    await assistant.getByRole("button", { name: "12:30" }).click();
+    await expect(frame.getByLabel("Pickup time")).toHaveValue("12:30");
+    await expect(assistant.getByRole("listitem").nth(1)).toContainText(
+      "reschedule_pickup",
+    );
+    const saved = await read(owner, taskId);
+    expect(saved.selectedId).toBe(selected.id);
+    expect(saved.reservations).toEqual(
+      after.reservations.map((r) =>
+        r.id === selected.id ? { ...r, time: "12:30" } : r,
+      ),
+    );
+    expect((await owner.callTool(call)).structuredContent).toEqual(after);
+    expect(await read(owner, taskId)).toEqual(saved);
+    await second.getByRole("button", { name: "Reopen view" }).click();
+    await expect(alternate.getByLabel("Pickup time")).toHaveValue("11:30");
+    await expect(noodles).toHaveAttribute("aria-pressed", "true");
+    expect(
+      await second.locator("body").evaluate((el) => el.scrollWidth),
+    ).toBeLessThanOrEqual(360);
+    await second.getByRole("button", { name: "New task" }).click();
+    await expect(noodles).toHaveAttribute("aria-pressed", "false");
+    await expect(alternate.getByLabel("Pickup time")).toHaveCount(0);
+    expect((await read(owner, secondId)).selectedId).toBe(fresh.selectedId);
+    await second.reload();
+    await second.getByLabel("Entry point").selectOption("pickups");
+    await second.getByLabel("Local access token").fill(ownerToken);
+    await second.getByLabel("Task reference (optional)").fill(taskId);
+    await second.getByRole("button", { name: "Manage pickups" }).click();
+    await expect(alternate.getByLabel("Pickup time")).toHaveValue("12:30");
+    await expect(
+      alternate.getByRole("button", { name: "Rice lunch" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await second.close();
     await page.reload();
     await page.getByLabel("Entry point").selectOption("pickups");
     await page.getByLabel("Local access token").fill(readOnlyToken);
     await page.getByRole("button", { name: "Manage pickups" }).click();
     await frame.getByRole("button", { name: "Noodle lunch" }).click();
     await expect(frame.getByRole("alert")).toContainText("not authorized");
-    expect(await read(owner)).toEqual(after);
+    expect(await read(owner, taskId)).toEqual(saved);
   } finally {
     await Promise.all([owner.close(), other.close(), reader.close()]);
   }

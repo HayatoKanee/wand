@@ -1,10 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { MCPServer, registerViews } from "mcp-use";
-import { z } from "zod";
+import { taskResume } from "@wand/sdk/task";
 import { createLunchAuthenticator } from "../../../src/server/auth.ts";
 import { previewOrigin } from "../../../src/server/app.ts";
 import {
+  describePickups,
   pickupActions,
   pickupEdit,
   pickupState,
@@ -40,7 +41,7 @@ async function handle(request: Request) {
     });
   const server = new MCPServer({
     name: "example.lunch",
-    version: "0.1.0",
+    version: "0.2.0",
     basePath: "/api/mcp",
     logging: { enabled: false },
   });
@@ -50,12 +51,7 @@ async function handle(request: Request) {
       if (!actor.permissions.includes(permission))
         throw new PickupError("You are not authorized to perform this action.");
       const data = pickupState.parse(operation());
-      const text = data.reservations
-        .map(
-          (r) =>
-            `${r.label}: ${r.time}${r.id === data.selectedId ? " (selected)" : ""}`,
-        )
-        .join("\n");
+      const text = describePickups(data);
       return {
         structuredContent: data,
         content: [{ type: "text" as const, text }],
@@ -78,13 +74,13 @@ async function handle(request: Request) {
   server.tool(
     {
       name: pickupActions.open,
-      inputSchema: z.strictObject({}),
+      inputSchema: taskResume,
       outputSchema: pickupState,
       description: "Open your lunch reservations.",
       annotations: { readOnlyHint: true },
       view: { name: "pickups" },
     },
-    async () => invoke("pickup:read", () => store.read(actor.id)),
+    async ({ taskId }) => invoke("pickup:read", () => store.read(actor.id, taskId)),
   );
   server.tool(
     {

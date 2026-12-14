@@ -1,10 +1,12 @@
 # Wand
 
-Wand is an application framework for AI mini apps. A product developer defines **capabilities** that a person and an AI assistant can use together, such as comparing flights or rescheduling a pickup. They can take turns on the same saved task, resume it later, and see how it finished. A mini app can be the product's primary interface or share services and components with an existing app.
+Wand is a frontend framework for bringing a product into AI conversations. Product teams use it to build **MCP Apps** where people and AI assistants can take turns on the same task. Start with a workflow the product already supports. A mini app can share services and components with the existing product or become its primary interface.
 
 Use **Wand** as the working name. **Wand.js** is an option for the public framework name.
 
-Position the first release as a framework for building MCP Apps that people and AI assistants use together. The baseline uses the host's sandboxed HTML view and text tools. A future mobile or desktop host can offer a native control for an existing action. The backend owns the same validation, permission checks and saved result for every presentation. [Native host direction](docs/framework-design.md#native-host-interactions)
+Design around the point where a person takes over from the assistant or hands the task back. Identify what the person needs to see or choose, which actions the assistant can take, and how either can recover the result. For example, after a person picks one of two reservations, the assistant can read that selection from the product service and change the right reservation. Test what changed and what stayed untouched. [Why start with a task](docs/framework-design.md#why-start-with-a-task)
+
+The first release uses the host's sandboxed HTML view and text tools. A future mobile or desktop host can offer a native control for an existing action. The backend owns the same validation, permission checks and saved result for every presentation. [Native host direction](docs/framework-design.md#native-host-interactions)
 
 ## Start here
 
@@ -16,6 +18,8 @@ Position the first release as a framework for building MCP Apps that people and 
 | --- | --- | --- |
 | Manifest fields, entry references or tool schemas | [Profile rules](docs/mini-app-profile.md), [schema source](packages/wand/src/profile.ts) and [app definition](packages/wand/src/index.ts) | Edit the source and fixtures, run `pnpm schema` for a schema change, then `pnpm --filter @wand/sdk test`. |
 | MCP dispatch or the boundary between a host and a view | [MCP adapter](packages/wand/src/mcp.ts), [host bridge](packages/wand/src/preview.ts) and [sandbox](packages/wand/src/preview-sandbox.ts) | Run the SDK tests, then `pnpm test:e2e` for the widget and text-only paths. |
+| Versioned selection tasks | [Task guide](docs/tasks.md), [shared description](packages/wand/src/task.ts), [server bindings](packages/wand/src/bind-task.ts) and [DOM renderer](packages/wand/src/dom.ts) | Run the SDK tests and the two-window pickup scenario in `pnpm test:e2e`. Keep the shared module free of browser and server imports. |
+| Independent profile validation | [Rust CLI](crates/wand-check/README.md) and [fixtures](packages/wand/fixtures) | Run `cargo test --locked --manifest-path crates/wand-check/Cargo.toml` alongside SDK profile tests. |
 | A product workflow | [Pickup service and actions](examples/lunch/src/pickup), [MYFATE and JJSKIN services](apps/products/src/server) | Run `pnpm --filter @wand/lunch test` or `pnpm --filter @wand/products test` for the app you changed. |
 | What an external team installs | [Release packer](scripts/pack-beta.mjs) and [clean-consumer tests](scripts/verify-package.mjs) | `pnpm beta:pack` creates the archives. Run `pnpm test:e2e` to install and exercise a fresh copy. |
 
@@ -96,9 +100,9 @@ Make it straightforward to define, run, inspect, and publish an app. Give develo
 
 Provide a local dev loop that exercises the app in a test host and shows which actions ran, who initiated them, and how state changed.
 
-For interactive changes, run `pnpm setup` followed by `pnpm dev`. Open `/preview`, perform the task as a person, continue it as the assistant and reopen it. Assert the saved result and an unaffected resource. Wait for visible state or a protocol response in the test. Keep a fresh database and credentials for each case. The [browser tests](tests/lunch.spec.ts) show the same procedure against a packed release.
+For interactive changes, run `pnpm setup` followed by `pnpm dev`. Open `/preview`, perform the task as a person, continue it as the assistant and reopen it. Assert the saved result and an unaffected resource. For tasks with a `taskId`, test two windows on the same account. Preserve the original task and target on refresh. Wait for visible state or a protocol response in the test. Keep a fresh database and credentials for each case. The [browser tests](tests/lunch.spec.ts) show the same procedure against a packed release.
 
-Support coding agents as app authors. The standalone starter carries its own `AGENTS.md`. An author can inspect the generated JSON manifest, run a scoped test and verify a workflow from the same checkout a human uses. Keep app authoring in TypeScript and React for the first integration. Use the published fixtures to evaluate implementations in other languages, including Rust. [Framework design references](docs/framework-design.md)
+Support coding agents as app authors. The standalone starter carries its own `AGENTS.md`. An author can inspect the generated JSON manifest, run a scoped test and verify a workflow from the same checkout a human uses. Keep app authoring in TypeScript. The cart demonstrates React and the pickup task demonstrates plain DOM controls. Use the published fixtures to evaluate implementations in other languages, including Rust. [Framework design references](docs/framework-design.md)
 
 ## Engineering standards
 

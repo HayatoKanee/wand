@@ -38,7 +38,7 @@ export function defineLunchApp(
   return defineApp({
     id: "example.lunch",
     title: "Lunch cart",
-    version: "0.1.0",
+    version: "0.2.0",
     actions: {
       ...pickups?.actions,
       [cartActions.open]: defineAction({

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
@@ -9,13 +9,11 @@ import {
   Client,
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
+import { starterFile as archive, verifyAssets } from "./beta-assets.mjs";
 import { renamePickupView } from "./rename-pickup-view.mjs";
 
 const release = resolve(process.env.WAND_TEST_RELEASE_DIR ?? ".wand/release");
-const archive = (await readdir(release)).find((f) =>
-  /^wand-mini-app-starter-[\d.]+-beta\.\d+\.tgz$/.test(f),
-);
-if (!archive) throw new Error("Pack a beta starter first.");
+await verifyAssets(release);
 const directory = await mkdtemp(join(tmpdir(), "wand-docker-"));
 const name = "wand-test-" + randomUUID();
 const token = randomBytes(32).toString("base64url");
@@ -23,7 +21,13 @@ const identities = [
   {
     id: "verification",
     token,
-    permissions: ["pickup:read", "pickup:select", "pickup:reschedule"],
+    permissions: [
+      "cart:read",
+      "cart:write",
+      "pickup:read",
+      "pickup:select",
+      "pickup:reschedule",
+    ],
   },
 ];
 const docker = (...args) =>
@@ -114,29 +118,66 @@ try {
   ]);
   docker("volume", "create", name);
   volume = true;
-  deploy("starter");
+
   const deployedClient = () => {
     const address = docker("port", name, "3000/tcp");
     assert.match(address, /^127\.0\.0\.1:\d+$/);
     return connect("http://" + address);
   };
-  const first = await deployedClient();
-  let receipt;
+  // Start with only the cart registered. Enable the second workflow in application code.
+  const registration = join(directory, "src/server/app.ts");
+  const source = await readFile(registration, "utf8");
+  const cartOnly = source.replace(
+    /pickupFeature\(new PickupStore[\s\S]*?\n\s*\),\n/,
+    "",
+  );
+  assert.notEqual(cartOnly, source, "Expected the pickup registration");
+  await writeFile(registration, cartOnly);
+  deploy("cart");
+  const cart = await deployedClient();
+  let draft;
   try {
+    const { tools } = await cart.listTools();
+    assert.deepEqual(tools.map((t) => t.name).sort(), [
+      "open_cart",
+      "update_cart",
+    ]);
+    const original = await call(cart, "open_cart");
+    draft = await call(cart, "update_cart", {
+      portions: 2,
+      drink: false,
+      revision: original.revision,
+      operationId: randomUUID(),
+    });
+    assert.equal(draft.portions, 2);
+  } finally {
+    await cart.close();
+  }
+  docker("rm", "-f", name);
+  container = false;
+  await writeFile(registration, source);
+  deploy("starter");
+  const first = await deployedClient();
+  let receipt, edit;
+  try {
+    assert.deepEqual(await call(first, "open_cart"), draft);
     await assertPickupView(first, "Lunch pickups");
     const starting = await call(first, "open_pickups");
     const reservationId = starting.reservations[1].id;
     const selected = await call(first, "select_pickup", {
+      taskId: starting.taskId,
       reservationId,
       revision: starting.revision,
       operationId: randomUUID(),
     });
-    receipt = await call(first, "reschedule_pickup", {
+    edit = {
+      taskId: starting.taskId,
       reservationId,
       revision: selected.revision,
       operationId: randomUUID(),
       time: "13:00",
-    });
+    };
+    receipt = await call(first, "reschedule_pickup", edit);
     assert.equal(receipt.reservations[0].time, starting.reservations[0].time);
     assert.equal(receipt.reservations[1].time, "13:00");
   } finally {
@@ -150,14 +191,23 @@ try {
   const extended = await deployedClient();
   try {
     await assertPickupView(extended, "Collection desk");
-    assert.deepEqual(await call(extended, "open_pickups"), receipt);
+    assert.deepEqual(
+      await call(extended, "open_pickups", { taskId: receipt.taskId }),
+      receipt,
+    );
   } finally {
     await extended.close();
   }
   docker("restart", name);
   const resumed = await deployedClient();
   try {
-    assert.deepEqual(await call(resumed, "open_pickups"), receipt);
+    assert.deepEqual(await call(resumed, "open_cart"), draft);
+    assert.deepEqual(await call(resumed, "reschedule_pickup", edit), receipt);
+    assert.deepEqual(
+      await call(resumed, "open_pickups", { taskId: receipt.taskId }),
+      receipt,
+    );
+    assert.equal((await call(resumed, "open_pickups")).selectedId, null);
   } finally {
     await resumed.close();
   }

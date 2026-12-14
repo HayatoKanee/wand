@@ -12,15 +12,26 @@ pnpm setup
 pnpm dev
 ```
 
-Open the preview, choose **Manage pickups**, enter the local host token from `.env.local`, and select **Rice lunch**. The action trace shows the reservation ID and revision. Under **Inspect and call actions**, choose `reschedule_pickup`, enter the selected ID, the current revision, an unused UUID v4 for `operationId`, and `"13:00"` for `time`. Reopen the view. Rice lunch has the new time and Noodle lunch has its original time. [Local preview](http://127.0.0.1:3000/preview)
+1. Open the [local preview](http://127.0.0.1:3000/preview). Enter the token from `.env.local`, choose **Manage pickups** and leave the task reference blank.
+2. In **Pickup reservations**, select **Rice lunch**. In **Simulate assistant**, click **13:00**. Both panels call the same authenticated server. No model account is needed.
+3. Click **Reopen view**. Rice lunch should show 13:00 and Noodle lunch should still show 11:30. Expand **Inspect and call actions** to see the tool calls and their results.
+4. Expand **Task reference** in the view and copy the ID. Click **New task**. The pickup times remain, with neither lunch selected. Reload the preview, sign in with the same account and paste the ID into **Task reference** to resume the earlier selection.
+
+## Hand off a task
+
+Call `open_pickups({})` once to start. Keep the returned `taskId` with this conversation. When the person asks to move “this one,” call `open_pickups({ taskId })` to read its current `selectedId` and `revision`. Send those as `reservationId` and `revision` to `reschedule_pickup`, along with the same `taskId`, the requested `time` and a new UUID v4 `operationId`. If the reference or selection is ambiguous, ask the person to choose.
+
+Existing starter users should upgrade the view and server together. Version 0.2.0 of the lunch app adds `taskId` to pickup results and requires it on both writes. SQLite keeps reservation IDs, times, revisions and the cart. Open a new task and select a reservation again. Earlier pickup requests lack the task reference and cannot be replayed against this API.
 
 ## Extend an app
 
-The pickup workflow lives in `src/pickup` and `widget/pickups`. Its server actions call the same owner-scoped service for a widget or an assistant. The app connects its actions, view, and entry in `src/server/lunch-app.ts`. The preview derives its controls from that definition. Open `/api/profile` to inspect the manifest and tool schemas.
+The pickup workflow lives in `src/pickup` and `widget/pickups`. Its server actions call the same owner-scoped service for a widget or an assistant. The app connects its actions, view, and entry in `src/server/lunch-app.ts`. Pass the shared task to [the client preview](app/preview/lunch-preview.tsx) to generate assistant controls. Open `/api/profile` to inspect the manifest and tool schemas.
 
-Add a React view at `widget/<name>/index.html` with a module script pointing to the component's entry file. `pnpm build:widget` discovers each immediate view directory and produces `.wand/<name>/index.html` for the corresponding `readHtml` callback. The starter's `widget/index.html` builds to `.wand/widget/index.html`. Run `pnpm typecheck`, `pnpm test`, and `pnpm build` after editing. Reopen `/preview` to exercise the new entry.
+For a versioned choice, follow [the shared task](src/pickup/task.ts), [server bindings](src/pickup/feature.ts) and [DOM entry](widget/pickups/main.ts). The cart shows how to use a custom [React view](widget/main.tsx). Keep service code out of the shared task.
 
-A retry with the same operation ID and input returns the original result, including after later changes. Use `open_cart` or `open_pickups` to get the current state. The starter upgrades existing SQLite cart databases in place and can recover receipts for earlier edits. The standalone `AGENTS.md` gives coding agents the setup and verification commands.
+Add a view at `widget/<name>/index.html` with a module script pointing to its entry file. `pnpm build:widget` discovers each immediate view directory and produces `.wand/<name>/index.html` for the corresponding `readHtml` callback. The starter's `widget/index.html` builds to `.wand/widget/index.html`. Run `pnpm typecheck`, `pnpm test`, and `pnpm build` after editing. Reopen `/preview` to exercise the new entry.
+
+A retry with the same operation ID and input returns the original result, including after later changes. Use `open_cart({})` or `open_pickups({ taskId })` to get the current state. The starter upgrades existing SQLite cart databases in place and can recover receipts for earlier edits. The standalone `AGENTS.md` gives coding agents the setup and verification commands.
 
 ## Deploy the product server
 

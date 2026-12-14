@@ -1,26 +1,23 @@
 # Wand
 
-**AI doesn't just chat. It controls your frontend.**
+Build MCP Apps that people and AI assistants can use together. A person selects a lunch reservation in a view. An assistant changes its time through the same product service. Each conversation keeps its own selection.
 
-[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+## Build a mini app
 
-Wand is an open-source, provider-agnostic React framework that gives AI three powers over your UI:
+Start in [mini-apps](mini-apps/README.md) with Node 24 and pnpm 12.8.1. The starter includes a Next.js server, a React cart and a pickup view written in plain TypeScript.
 
-1. **Control** — manipulate widgets already on screen (highlight, dim, zoom, connect, annotate)
-2. **Spawn** — place registered widgets with data onto the page
-3. **Create** — compose new visuals from built-in primitives (arrows, flows, comparisons)
-
-The result: AI becomes a visual narrator, not a chatbot with cards.
-
-## AI mini apps
-
-Wand's mini-app framework helps product teams build MCP Apps that people and AI assistants use together. The standalone starter lets a person select a lunch reservation in the view and an assistant reschedule it through the same authenticated backend. [Mini-app framework and starter](mini-apps/README.md)
-
-## Quick Start
-
-```bash
-npm install @anthropic-ai/wand-react
+```sh
+cd mini-apps
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm setup
+pnpm dev
 ```
+
+[Try the local preview](mini-apps/README.md#try-it-locally) · [Define a task](mini-apps/docs/tasks.md) · [Read the open profile](mini-apps/docs/mini-app-profile.md) · [Contribute](mini-apps/README.md#join-the-project) · [MIT license](LICENSE)
+
+## React UI packages
+
+The root workspace contains the React packages for controlling and composing widgets inside a web page. Follow the [root workspace guide](AGENTS.md) for its separate setup.
 
 ### 1. Wrap your app with WandProvider
 

@@ -1,8 +1,10 @@
 # Mini-app security
 
-The supported mini-app beta uses SDK 0.1.0-beta.1, open profile 0.1, Node 24, Next.js 16 and React 19. The server validates action inputs, resolves the actor, enforces permissions and checks ownership. The local browser preview isolates the product view on a separate origin.
+The mini-app release candidate uses SDK 0.1.0-beta.2, open profile 0.1, Node 24, Next.js 16 and React 19. The server validates action inputs, resolves the actor, enforces permissions and checks ownership. The local browser preview isolates the product view on a separate origin.
 
 The starter issues local test bearer credentials through `pnpm setup`. These credentials stay valid until the server configuration changes and the process restarts. A deployment serving external accounts needs its own identity provider, token expiry and audience validation. Use the adapter's `authenticate` callback and keep upstream API credentials on the product server. Public, read-only knowledge can be served anonymously. [MCP authorization](https://modelcontextprotocol.io/docs/tutorials/security/authorization)
+
+A task reference identifies a saved task. Authenticate every request and check ownership when resuming, selecting or applying a change. Treat host context as a hint. Recheck the task and the requested resource on the server.
 
 In profile 0.1, `structuredContent` is shared with both the host's assistant and the view. Restrict each output schema to fields both may receive. A privileged backstage field needs a separate server-side projection. The SDK rejects actions marked as requiring transaction approval before calling the product service.
 

@@ -1,20 +1,17 @@
 import { execFileSync, spawn } from "node:child_process";
 import assert from "node:assert/strict";
-import { createHash, randomBytes } from "node:crypto";
-import {
-  cp,
-  mkdir,
-  mkdtemp,
-  readFile,
-  readdir,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { createServer as createHttpServer } from "node:http";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  sdkFile as tarball,
+  starterFile as starter,
+  verifyAssets,
+} from "./beta-assets.mjs";
 import { renamePickupView } from "./rename-pickup-view.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -49,25 +46,7 @@ function freePort() {
 try {
   const release = process.env.WAND_TEST_RELEASE_DIR ?? temporary;
   if (!process.env.WAND_TEST_RELEASE_DIR) await pnpm(["beta:pack", release]);
-  const assets = await readdir(release);
-  const tarball = assets.find((name) =>
-    /^wand-sdk-[0-9.]+-beta\.[0-9]+\.tgz$/.test(name),
-  );
-  const starter = assets.find((name) =>
-    /^wand-mini-app-starter-[0-9.]+-beta\.[0-9]+\.tgz$/.test(name),
-  );
-  if (!tarball || !starter)
-    throw new Error("Missing beta SDK or starter archive.");
-  const sums = (await readFile(join(release, "SHA256SUMS"), "utf8"))
-    .trim()
-    .split("\n");
-  for (const file of [tarball, starter]) {
-    const digest = createHash("sha256")
-      .update(await readFile(join(release, file)))
-      .digest("hex");
-    if (!sums.includes(digest + "  " + file))
-      throw new Error("Incorrect archive checksum: " + file);
-  }
+  await verifyAssets(release);
   const generated = new Set([
     ".next",
     ".wand",
@@ -188,6 +167,10 @@ try {
           consumer,
         );
         await pnpm(["setup"], consumer);
+        if (suite === "lunch") {
+          await pnpm(["typecheck"], consumer);
+          await pnpm(["test"], consumer);
+        }
         const git = (...args) =>
           execFileSync("git", args, { cwd: consumer, encoding: "utf8" }).trim();
         git("init", "--quiet");

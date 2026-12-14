@@ -1,0 +1,36 @@
+# Verify a Wand beta
+
+The first release ships the SDK and starter as two tarballs on GitHub. The starter vendors the same SDK. The candidate targets Node 24 and pnpm 12.8.1. The Rust validator is a separate source build.
+
+## From a clean checkout
+
+Run the [verification commands](../README.md#verify-changes). Both the browser and container checks verify the version, both SHA-256 hashes and the embedded SDK before installing. Use the same release directory throughout the run.
+
+| Check               | What to look for                                                                                                                                                                       |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript and Rust | A scoped task has a task ID on each write. The schema and reference fixtures agree across languages.                                                                                   |
+| Fresh starter       | The starter installs from its own lockfile, passes its tests and opens both workflows in development and production.                                                                   |
+| Two conversations   | Choose rice in A and noodles in B. Refresh the stale task A, move rice and verify the noodle time in B. Reload with A's task reference. Check the other account and a read-only actor. |
+| Product apps        | MYFATE returns the same cited section to both callers. JJSKIN uses separate synthetic credentials against the local catalog fixture.                                                   |
+| Local deployment    | The first container advertises the cart tools. A second deployment registers pickups. A renamed view, restart and retry preserve the cart and the pickup receipt.                      |
+
+## Try another host
+
+Connect an MCP Apps host to the authenticated starter endpoint. Use a disposable account and an empty database. Record the host name and version, candidate commit and whether context updates are supported. Keep credentials out of screenshots and test results.
+
+1. Call `open_pickups` with `{}`. Select Rice lunch in the rendered view.
+2. Ask the assistant to move that pickup to 13:00. If the host cannot pass the reference, provide it explicitly. Record whether the assistant needed this help.
+3. Verify that the assistant read the intended task ID and supplied the matching reservation, revision and operation ID. Reopen the task. Check both lunch times.
+4. Repeat with a second conversation. If the task is ambiguous, the assistant should ask for a selection. A reference host with manual calls tests the bridge. Record an actual model turn separately.
+
+### Reference host result
+
+On December 14, 2026 the [MCP Apps basic-host v2.0.4](https://github.com/modelcontextprotocol/ext-apps/tree/v2.0.4/examples/basic-host) rendered the packed starter in Chromium. The test used the host's tool form and an isolated account. Playwright forwarded the loopback MCP requests to the production build with a synthetic bearer credential. The host and sandbox listened on loopback.
+
+Selecting rice produced a text context update with the task ID and revision. The host reopened that ID, submitted a move and read the result again. Rice showed 13:00 and noodles stayed at 11:30. This covers manual tool calls, rendering and context delivery. A live assistant choosing the correct task and an outside team extending its own deployment remain separate checks.
+
+## Release decision
+
+A maintainer reviews the exact PR revision. CI on the merged revision verifies the archives and checks for an independent approval of that PR head before publishing a prerelease. Keep preview builds and prereleases distinct.
+
+For the public beta trial, an outside team installs the starter, deploys a first workflow, then adds a second authenticated workflow in its own app. Record the changes, time to a passing test and any required framework edits. Verify a supported AI host before claiming stable support.

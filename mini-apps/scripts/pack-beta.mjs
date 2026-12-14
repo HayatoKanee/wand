@@ -1,7 +1,14 @@
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import {
+  checksums,
+  sdkFile,
+  starterFile,
+  version,
+  verifyAssets,
+} from "./beta-assets.mjs";
 import {
   cp,
+  lstat,
   mkdir,
   mkdtemp,
   readFile,
@@ -10,18 +17,11 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const dest = resolve(process.argv[2] ?? join(root, ".wand/release"));
-const sdk = JSON.parse(
-  await readFile(join(root, "packages/wand/package.json"), "utf8"),
-);
-if (!/^\d+\.\d+\.\d+-beta\.\d+$/.test(sdk.version))
-  throw new Error("A beta version is required.");
-const sdkFile = `wand-sdk-${sdk.version}.tgz`;
-const starterFile = `wand-mini-app-starter-${sdk.version}.tgz`;
 await mkdir(dest, { recursive: true });
 const temp = await mkdtemp(join(tmpdir(), "wand-package-"));
 const starter = join(temp, "wand-mini-app");
@@ -56,7 +56,21 @@ try {
     "AGENTS.md",
     "CLAUDE.md",
   ]) {
-    await cp(join(lunch, name), join(starter, name), { recursive: true });
+    const source = join(lunch, name);
+    await cp(source, join(starter, name), {
+      recursive: true,
+      async filter(file) {
+        const stat = await lstat(file);
+        if (stat.isSymbolicLink())
+          throw new Error("Unexpected symlink in the starter.");
+        if (file === source) return true;
+        if (basename(file).startsWith(".")) return false;
+        return (
+          stat.isDirectory() ||
+          [".ts", ".tsx", ".html", ".css"].includes(extname(file))
+        );
+      },
+    });
   }
   await cp(join(root, "LICENSE"), join(starter, "LICENSE"));
   await cp(join(root, ".gitignore"), join(starter, ".gitignore"));
@@ -67,7 +81,7 @@ try {
   );
   const app = JSON.parse(await readFile(join(lunch, "package.json"), "utf8"));
   app.name = "wand-mini-app";
-  app.version = sdk.version;
+  app.version = version;
   app.packageManager = JSON.parse(
     await readFile(join(root, "package.json"), "utf8"),
   ).packageManager;
@@ -88,14 +102,8 @@ try {
     temp,
     "wand-mini-app",
   ]);
-  const sums = [];
-  for (const name of [sdkFile, starterFile]) {
-    const hash = createHash("sha256")
-      .update(await readFile(join(assets, name)))
-      .digest("hex");
-    sums.push(hash + "  " + name);
-  }
-  await writeFile(join(assets, "SHA256SUMS"), sums.join("\n") + "\n");
+  await writeFile(join(assets, "SHA256SUMS"), await checksums(assets));
+  await verifyAssets(assets);
   for (const name of [sdkFile, starterFile, "SHA256SUMS"])
     await rename(join(assets, name), join(dest, name));
   console.log(`Beta assets written to ${dest}`);

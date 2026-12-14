@@ -1,16 +1,34 @@
 # Wand
 
-Wand is a framework for building **MCP Apps that people and AI assistants use together**. A person can select a lunch reservation in a view, ask the assistant to change its pickup time, and reopen the same reservation later. The product server checks permission and saves each change.
+Wand is a TypeScript framework for building MCP Apps that people and AI assistants use together. A product team writes a view and connects its actions to existing services. The server owns the saved task.
 
-The TypeScript SDK connects your existing services to typed actions and groups them under named entry points. The first integration uses a Next.js backend, React views, and an MCP Apps host. Each entry in profile 0.1 has a view and a text fallback. [Framework direction](AGENTS.md#capabilities-and-workflows)
+A customer has two lunch reservations. They select **Rice lunch** and ask, “Move this one to 1 pm.” A second conversation has **Noodle lunch** selected. The two tasks have different IDs. After the change, Rice lunch is at 13:00 and Noodle lunch is still at 11:30.
 
-We welcome product developers, host implementers and coding-agent users. Start with one of the contributions below or read how Expo Exact, Next.js and MCP Apps inform the design. [Framework design references](docs/framework-design.md)
+## Try it locally
+
+Use Node 24 and pnpm 12.8.1 in this directory.
+
+```sh
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm setup
+pnpm dev
+```
+
+Open [the preview](http://127.0.0.1:3000/preview) with the token from `examples/lunch/.env.local`. Choose **Manage pickups**, select **Rice lunch** in the view and click **13:00** under **Simulate assistant**. Click **Reopen view** to check both times. The preview calls the real MCP endpoint and requires no model account.
+
+[Build a task without React](docs/tasks.md) · [Run the React cart](#run-the-lunch-app) · [Explore MYFATE and JJSKIN](#run-the-product-apps) · [Contribute](#join-the-project)
+
+## What you build
+
+- **Define the task.** Connect typed actions to your services. Give each entry a view and specify how to open and resume it. Your backend checks access and saves the result.
+- **Offer two ways to use it.** Wand derives the manifest, MCP tools and view registrations from that definition. A person can compare options on screen. An assistant can answer a quick question through the same tools, even in a text-only client.
+- **Test the handoff.** In the local preview, make a selection, call a tool as the assistant, then reopen the task. The [pickup test](tests/lunch.spec.ts) also checks that the other reservation stayed intact and a read-only user couldn't make the change.
 
 ## Install the standalone beta
 
-Download the SDK tarball, the standalone starter, and `SHA256SUMS` from the same GitHub prerelease. The starter includes that exact SDK, both authenticated workflows, a lockfile, and a deployment container. [Mini-app prereleases](https://github.com/HayatoKanee/wand/releases)
+This checkout targets `0.1.0-beta.2`. Build a local candidate with `pnpm beta:pack` and look in `.wand/release`. The starter includes the SDK, two authenticated workflows, a lockfile and a Dockerfile. [Upgrade an existing starter](examples/lunch/README.md#hand-off-a-task)
 
-To try a candidate before publication, sign in to GitHub and open the **Mini apps beta** run for the push to `main` you want to test. Confirm the **verify** job passed, then download and unzip **mini-apps-beta** from the run’s **Artifacts** section. [Candidate builds on main](https://github.com/HayatoKanee/wand/actions/workflows/mini-apps.yml?query=branch%3Amain+event%3Apush)
+For a reviewed release, get both tarballs and `SHA256SUMS` from the same [GitHub prerelease](https://github.com/HayatoKanee/wand/releases). To evaluate a CI candidate, check the commit on a passing [Mini apps beta run](https://github.com/HayatoKanee/wand/actions/workflows/mini-apps.yml) and download its **mini-apps-beta** artifact.
 
 In the directory containing both tarballs, run `sha256sum --check SHA256SUMS` (or `shasum -a 256 -c SHA256SUMS` on macOS). Extract the starter and follow its README to run, extend, and deploy your app. [Starter instructions](examples/lunch/README.md)
 
@@ -35,15 +53,7 @@ JJSKIN uses two server-side credentials. Run `pnpm setup:products` to create the
 
 ## Run the lunch app
 
-Use Node 24 and pnpm 12.8.1.
-
-```sh
-pnpm install --frozen-lockfile --ignore-scripts
-pnpm setup
-pnpm dev
-```
-
-Open [the local test host](http://127.0.0.1:3000). Paste the access token from `examples/lunch/.env.local` and open the cart. The test host drives agent tool calls from buttons and shows their results alongside the widget's actions. Add a portion in the widget, read the cart as the agent, then add a drink as the agent. Reopen the cart to check that it resumes the saved draft.
+Follow [the local setup](#try-it-locally). Open [the local test host](http://127.0.0.1:3000). Paste the access token from `examples/lunch/.env.local` and open the cart. The test host drives agent tool calls from buttons and shows their results alongside the widget's actions. Add a portion in the widget, read the cart as the agent, then add a drink as the agent. Reopen the cart to check that it resumes the saved draft.
 
 The host keeps the credential in memory and calls the authenticated Next.js endpoint. The widget runs in a separate sandbox and makes requests through the host. Local credentials are for the example. Connect your deployed app's identity provider through the adapter's `authenticate` callback.
 
@@ -55,7 +65,7 @@ Open `/preview` for a manifest-driven host covering both lunch workflows. The pi
 
 Read the [lunch app definition](examples/lunch/src/server/lunch-app.ts) for a complete example. Use `defineAction` to bind a runtime schema and an application service. Use `defineApp` to connect actions and views to entry points. A host adapter registers the generated tools and serves the built view. The app backend owns persistence and resource authorization.
 
-The [mini app profile](docs/mini-app-profile.md) describes the manifest and its required behavior. Inspect the lunch manifest at [the profile endpoint](http://127.0.0.1:3000/api/profile).
+The [mini app profile](docs/mini-app-profile.md) describes the manifest and its required behavior. Inspect the lunch manifest at [the profile endpoint](http://127.0.0.1:3000/api/profile). The [standalone Rust validator](crates/wand-check/README.md) checks a manifest against the same schema and reference rules.
 
 ## Verify changes
 
@@ -64,17 +74,18 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm exec playwright install chromium
-pnpm test:e2e
 pnpm beta:pack
+WAND_TEST_RELEASE_DIR="$PWD/.wand/release" pnpm test:e2e
 node scripts/test-container.mjs
+cargo test --locked --manifest-path crates/wand-check/Cargo.toml
 ```
 
-The browser suite packs the SDK and installs its tarball into clean copies of the lunch and product apps. It checks the widget and text-only MCP paths against Next.js development and production servers, with separate test credentials and SQLite databases. JJSKIN tests use a local Developer API fixture, and MYFATE tests use the published-content snapshot. Run `pnpm schema` after changing the profile shape.
+The browser suite verifies the tarballs and installs the SDK into clean copies of the lunch and product apps. It checks the widget and text-only MCP paths against Next.js development and production servers, with separate test credentials and SQLite databases. JJSKIN tests use a local Developer API fixture, and MYFATE tests use the published-content snapshot. The container check deploys a cart, enables pickups in app code, renames its view and replays a saved change after restarting. Run `pnpm schema` after changing the profile shape. [Release checks](docs/release.md)
 
 ## Join the project
 
 - **Build a mini app.** Pick one reversible action from your product. Connect it to an entry in the starter, try it through the view and the assistant, and share your first point of friction, host version and the test result. A small public example or a description using fabricated data is enough. [Starter](examples/lunch/README.md)
-- **Try the open profile in Rust.** Run the three published fixtures with an independent validator. Include which ones pass JSON Schema and which ones pass the reference checks. This can be done without knowing React or changing the SDK. [Fixture expectations](docs/mini-app-profile.md)
+- **Try the open profile.** Run the three published fixtures with the [Rust validator](crates/wand-check/README.md) or your own implementation. Report any disagreement about which ones pass JSON Schema and which ones pass the reference checks. [Fixture expectations](docs/mini-app-profile.md)
 - **Try another host.** Connect the starter's MCP endpoint, open the pickup view, select Rice lunch, reschedule it, and reopen both reservations. File the host and version, expected result, actual result and the smallest reproducible example. [Report an issue](https://github.com/HayatoKanee/wand/issues/new)
 
 To contribute code from a repository checkout, run the mini-app commands in this directory. Open a focused PR with a regression test and the commands you ran. Keep production data and access tokens private. [Private security reports](SECURITY.md)

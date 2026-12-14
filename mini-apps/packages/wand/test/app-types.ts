@@ -1,4 +1,5 @@
-import { defineAction, defineApp } from "../dist/index.js";
+import { bindTask, defineAction, defineApp } from "../dist/index.js";
+import { defineTask, Select } from "../dist/task.js";
 import { z } from "zod";
 
 const open = defineAction({
@@ -9,6 +10,65 @@ const open = defineAction({
   output: z.strictObject({}),
   run: () => ({}),
   summarize: () => "Draft",
+});
+
+const revision = z.int().nonnegative();
+const task = defineTask({
+  name: "delivery",
+  title: "Delivery window",
+  state: z.strictObject({ revision, slot: z.string() }),
+  launch: "open",
+  actions: {
+    book: z.strictObject({
+      revision,
+      operationId: z.uuidv4(),
+      slot: z.string(),
+    }),
+  },
+  view: ({ state }) =>
+    Select({
+      title: "Time",
+      value: state.slot,
+      options: [state.slot],
+      onSelect: "book",
+      input: (slot) => ({ slot }),
+    }),
+});
+defineTask({
+  ...task,
+  view: () =>
+    // @ts-expect-error Only a declared write can handle a selection.
+    Select({
+      title: "Time",
+      value: null,
+      options: ["a"],
+      onSelect: "oops",
+      input: (slot) => ({ slot }),
+    }),
+});
+defineTask({
+  ...task,
+  view: () =>
+    // @ts-expect-error book requires the slot in its input.
+    Select({
+      title: "Time",
+      value: null,
+      options: ["a"],
+      onSelect: "book",
+      input: () => ({}),
+    }),
+});
+bindTask(task, {
+  title: "Open",
+  readHtml: () => "",
+  summarize: (state) => state.slot,
+  open: {
+    description: "Open",
+    permission: "read",
+    run: () => ({ revision: 0, slot: "a" }),
+  },
+  // @ts-expect-error The server needs a handler for book.
+  actions: {},
 });
 const entry = {
   title: "Open",
@@ -34,4 +94,11 @@ defineApp({
     // @ts-expect-error Each permitted widget action must exist.
     badAction: { ...entry, actions: ["oops"] },
   },
+});
+
+defineTask({
+  ...task,
+  state: task.state.extend({ taskId: z.uuidv4() }),
+  // @ts-expect-error All writes on a scoped task need its ID.
+  actions: task.actions,
 });

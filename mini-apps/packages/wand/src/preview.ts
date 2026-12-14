@@ -98,6 +98,7 @@ export async function openPreviewView(
   record: RecordPreviewAction,
   args: Record<string, unknown> = {},
   frameTitle = entry.title,
+  onContext?: (context: Record<string, unknown>) => void,
 ) {
   const { tools } = await client.listTools();
   const tool = tools.find(({ name }) => name === entry.launch);
@@ -137,22 +138,32 @@ export async function openPreviewView(
   const bridge = new AppBridge(
     null,
     { name: "wand-test-host", version: "0.1.0" },
-    { serverTools: {} },
+    {
+      serverTools: {},
+      ...(onContext && { updateModelContext: { structuredContent: {} } }),
+    },
     { hostContext: { toolInfo: { tool } } },
   );
+  let closed = false;
   const close = () => {
+    closed = true;
     iframe.remove();
     void bridge.close().catch(() => {});
   };
+  if (onContext)
+    bridge.onupdatemodelcontext = async ({ structuredContent }) => {
+      if (!closed && structuredContent) onContext(structuredContent);
+      return {};
+    };
   bridge.oncalltool = async ({ name, arguments: args }) => {
-    if (!entry.actions.includes(name)) {
+    if (closed || !entry.actions.includes(name)) {
       return {
         isError: true,
         content: [{ type: "text", text: "This view cannot use this action." }],
       };
     }
     const response = await client.callTool({ name, arguments: args });
-    record("Widget", name, response);
+    if (!closed) record("Widget", name, response);
     return response;
   };
   bridge.onsizechange = ({ height }) => {
