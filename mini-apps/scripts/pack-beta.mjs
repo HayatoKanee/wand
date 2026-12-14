@@ -116,7 +116,7 @@ try {
         "install",
         "--lockfile-only",
         "--frozen-lockfile",
-        "--offline",
+        "--prefer-offline",
         "--ignore-scripts",
       ],
       starter,
