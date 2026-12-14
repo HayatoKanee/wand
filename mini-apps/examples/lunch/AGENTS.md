@@ -1,6 +1,6 @@
 # Building this mini app
 
-Use Node 24 and the pnpm version in `package.json`. Run `pnpm install --frozen-lockfile --ignore-scripts` and `pnpm verify` in the extracted starter. The check uses a temporary account and in-memory storage. To connect a host, run `pnpm setup`, then `pnpm dev`. `.env.local` holds a local test credential. Keep it out of logs, transcripts and commits.
+Use Node 26 LTS and the pnpm version in `package.json`. The archive pins Node in `.node-version` and also supports Node 24. Run `pnpm install --frozen-lockfile --ignore-scripts` and `pnpm verify` in the extracted starter. The check uses a temporary account and in-memory storage. To connect a host, run `pnpm setup`, then `pnpm dev`. `.env.local` holds a local test credential. Keep it out of logs, transcripts and commits.
 
 In a framework checkout, run `pnpm setup` and `pnpm dev` from the mini-app workspace root, two directories above this example. [The starter README](README.md) covers the pickup scenario and deployment.
 

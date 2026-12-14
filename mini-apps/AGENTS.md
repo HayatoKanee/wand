@@ -12,7 +12,7 @@ The first release uses the host's sandboxed HTML view and text tools. A future m
 
 **Building a product with Wand?** Follow the [starter guide](examples/lunch/README.md) and its [app-author instructions](examples/lunch/AGENTS.md). They travel with the installable starter. Use the pickup workflow as a working example when you add a capability.
 
-**Working on the framework?** Run commands from the directory containing this file. In the public repository this is `mini-apps/`. Use Node 24 and the pnpm version in [package.json](package.json). Start with `pnpm install --frozen-lockfile --ignore-scripts` and `pnpm --filter @wand/sdk build`.
+**Working on the framework?** Run commands from the directory containing this file. In the public repository this is `mini-apps/`. Use the Node 26 LTS version in [.node-version](.node-version) and the native pnpm version in [package.json](package.json). Keep Node 24 compatibility for existing users. Start with `pnpm install --frozen-lockfile --ignore-scripts` and `pnpm --filter @wand/sdk build`.
 
 | When changing | Start with | First check |
 | --- | --- | --- |
@@ -113,7 +113,7 @@ Build Wand as a maintained framework from the first release. Keep the first rele
 - Require review and passing CI for the revision being merged. Run type checks, lint, unit tests, and protocol integration tests. Test the built package in a clean consumer app in both development and production modes. Add regression tests for behavior fixes.
 - Publish from reviewed revisions through protected CI. Use an opt-in prerelease channel, check the package to be published, and verify the supported host before a stable release. Publish the supported versions and a private vulnerability reporting route.
 
-Before merging, check `pnpm lint`, `pnpm typecheck` and `pnpm test`. Install the test browser with `pnpm exec playwright install chromium` and use `pnpm test:e2e` for changes to a public workflow or package boundary. A release also runs `node scripts/test-container.mjs` against the archives from `pnpm beta:pack`. State the commit, host, user-visible result and any unverified part in the PR. For contributor friction, record the smallest repeatable case with synthetic inputs. [How to contribute](README.md#join-the-project)
+Before merging, check `pnpm lint`, `pnpm typecheck` and `pnpm test`. Install the test browser with `pnpm exec playwright install chromium` and use `pnpm test:e2e` for changes to a public workflow or package boundary. A release also runs `node scripts/test-container.mjs` against the archives from `pnpm beta:pack`. This check needs Docker and Rust 1.92 or newer. It feeds each deployed manifest to `wand-check` before invoking the app. State the commit, host, user-visible result and any unverified part in the PR. For contributor friction, record the smallest repeatable case with synthetic inputs. [How to contribute](README.md#join-the-project)
 
 ## Security
 

@@ -1,20 +1,20 @@
 # Verify a Wand beta
 
-The first release ships the SDK and starter as two tarballs on GitHub. The starter vendors the same SDK. The candidate targets Node 24 and pnpm 12.8.1. The Rust validator is a separate source build.
+The first release ships the SDK and starter as two tarballs on GitHub. The starter vendors the same SDK. The default toolchain is Node 26 LTS and pnpm 12.8.1. Release CI installs the native pnpm binary from the same pinned Docker stage used by the standalone starter. It checks the same two archives on Node 26 and 24. Docker and Rust 1.92 or newer are required for the deployment check.
 
 ## From a clean checkout
 
 Run the [verification commands](../README.md#verify-changes). Before installing, the browser and container checks verify the version, SHA-256 hashes, embedded SDK and allowed routes in the starter. Use the same release directory throughout the run.
 
-| Check                | What to look for                                                                                                                                                                       |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TypeScript and Rust  | A scoped task has a task ID on each write. The schema and reference fixtures agree across languages.                                                                                   |
-| SDK alone            | The [consumer](../tests/fixtures/sdk-consumer.ts) compiles and runs all six public import paths in a clean project with only the SDK and Zod as direct dependencies.                   |
-| Fresh starter        | Run `pnpm verify` before `pnpm setup`. The command checks the built views and both pickup writes in memory. The browser suite opens both workflows in development and production.      |
-| Interrupted writes   | Drop the first successful reply after a selection or cart edit. The retry sends the same arguments, including the operation ID, and the saved revision increases once.                 |
-| Two conversations    | Choose rice in A and noodles in B. Refresh the stale task A, move rice and verify the noodle time in B. Reload with A's task reference. Check the other account and a read-only actor. |
-| Integration fixtures | MYFATE returns the same cited section to both callers. JJSKIN uses separate synthetic credentials against the local catalog fixture.                                                   |
-| Local deployment     | The first container advertises the cart tools. A second deployment registers pickups. A renamed view, restart and retry preserve the cart and the pickup receipt.                      |
+| Check                | What to look for                                                                                                                                                                                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript and Rust  | A scoped task has a task ID on each write. The schema and reference fixtures agree across languages.                                                                                                                                                          |
+| SDK alone            | The [consumer](../tests/fixtures/sdk-consumer.ts) compiles and runs all six public import paths in a clean project with only the SDK and Zod as direct dependencies.                                                                                          |
+| Fresh starter        | Run `pnpm verify` before `pnpm setup`. The command checks the built views and both pickup writes in memory. The browser suite opens both workflows in development and production.                                                                             |
+| Interrupted writes   | Drop the first successful reply after a selection or cart edit. The retry sends the same arguments, including the operation ID, and the saved revision increases once.                                                                                        |
+| Two conversations    | Choose rice in A and noodles in B. Refresh the stale task A, move rice and verify the noodle time in B. Reload with A's task reference. Check the other account and a read-only actor.                                                                        |
+| Integration fixtures | MYFATE returns the same cited section to both callers. JJSKIN uses separate synthetic credentials against the local catalog fixture.                                                                                                                          |
+| Local deployment     | The container must run the version in `.node-version`. Rust validates each served manifest. The first container advertises the cart tools. A second deployment registers pickups. A renamed view, restart and retry preserve the cart and the pickup receipt. |
 
 ## Rebuild the same files
 

@@ -23,6 +23,7 @@ import {
 } from "./beta-assets.mjs";
 import { verifySdk } from "./verify-sdk.mjs";
 import { renamePickupView } from "./rename-pickup-view.mjs";
+import workspace from "../package.json" with { type: "json" };
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const comparison = process.argv.includes("--compare-pickups");
@@ -103,6 +104,15 @@ try {
           consumer,
           "--strip-components=1",
         ]);
+        assert.equal(
+          await readFile(join(consumer, ".node-version"), "utf8"),
+          await readFile(join(root, ".node-version"), "utf8"),
+        );
+        const starterPackage = JSON.parse(
+          await readFile(join(consumer, "package.json"), "utf8"),
+        );
+        assert.deepEqual(starterPackage.engines, workspace.engines);
+        assert.equal(starterPackage.packageManager, workspace.packageManager);
         await pnpm(
           [
             "install",
@@ -158,9 +168,7 @@ try {
         });
         const packagePath = join(consumer, "package.json");
         const manifest = JSON.parse(await readFile(packagePath, "utf8"));
-        manifest.packageManager = JSON.parse(
-          await readFile(join(root, "package.json"), "utf8"),
-        ).packageManager;
+        manifest.packageManager = workspace.packageManager;
         manifest.dependencies["@wand/sdk"] = `file:${join(release, tarball)}`;
         await writeFile(packagePath, JSON.stringify(manifest, null, 2));
         await pnpm(

@@ -32,7 +32,7 @@ The [starter registration](examples/lunch/src/server/app.ts) connects two indepe
 
 ## Run the starter
 
-In the public repository, start in `mini-apps/`. Use Node 24 and pnpm 12.8.1.
+In the public repository, start in `mini-apps/`. Use Node 26 LTS and [pnpm 12.8.1](https://pnpm.io/installation). The starter includes `.node-version`. CI also tests the same archives on Node 24.
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
@@ -47,7 +47,11 @@ Inspect the generated profile at [`/api/profile`](http://127.0.0.1:3000/api/prof
 
 The [standalone starter](examples/lunch/README.md) includes its own lockfile and the exact SDK archive. Run `pnpm beta:pack` to build both archives in `.wand/release/`. Verify the files against `SHA256SUMS` before installing. [Release process](docs/release.md)
 
-## Upgrade to beta.4
+## Upgrade to beta.5
+
+From beta.4, use the Node version in `.node-version` and update the SDK archive and its lockfile entry. Node 24 remains supported. The Docker build and release CI use the same pinned native pnpm binary. The app contract, profile and stored data are unchanged.
+
+### Changes in beta.4
 
 From beta.3, replace the SDK archive, update your lockfile and rebuild the views. The profile, tool inputs and database format are unchanged. Summary functions now receive a copy of the validated result. A failed formatter can no longer alter a saved receipt. Custom renderers can check `session.canResume` before enabling refresh. The starter's cart can retry an unconfirmed edit with its original operation ID.
 
@@ -58,6 +62,8 @@ Beta.3 removes `@wand/sdk/preview`, `@wand/sdk/preview/react` and `@wand/sdk/pre
 For scoped tasks, use `taskFields` on the state and `taskEditFields` on each write. The SDK now rejects a task definition with a non-v4 UUID schema at registration because resume requires UUID v4. Profile 0.1 and the starter's persisted data format are unchanged.
 
 ## Verify changes
+
+The framework checks use Rust 1.92 or newer and Docker. The standalone starter only needs Node and pnpm. The [Rust CLI](crates/wand-check/README.md) validates each deployed profile before the container tests exercise the tools.
 
 ```sh
 pnpm lint

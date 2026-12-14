@@ -14,6 +14,9 @@ import { renamePickupView } from "./rename-pickup-view.mjs";
 
 const release = resolve(process.env.WAND_TEST_RELEASE_DIR ?? ".wand/release");
 await verifyAssets(release);
+const nodeVersion = (
+  await readFile(new URL("../.node-version", import.meta.url), "utf8")
+).trim();
 const directory = await mkdtemp(join(tmpdir(), "wand-docker-"));
 const name = "wand-test-" + randomUUID();
 const token = randomBytes(32).toString("base64url");
@@ -35,32 +38,57 @@ const docker = (...args) =>
     encoding: "utf8",
     env: { ...process.env, WAND_LUNCH_IDENTITIES: JSON.stringify(identities) },
   }).trim();
-async function connect(origin) {
+async function waitForProfile(origin) {
   let last;
   for (let i = 0; i < 60; i++) {
-    const client = new Client({
-      name: "deployed-starter-check",
-      version: "1.0.0",
-    });
     try {
       const profile = await fetch(new URL("/api/profile", origin), {
         signal: AbortSignal.timeout(5000),
       });
       if (!profile.ok) throw new Error("Product server is starting.");
-      await client.connect(
-        new StreamableHTTPClientTransport(new URL("/api/mcp", origin), {
-          requestInit: { headers: { authorization: "Bearer " + token } },
-        }),
-      );
-      return client;
+      return await profile.text();
     } catch (e) {
       last = e;
-      await client.close();
       await wait(1000);
     }
   }
   throw last;
 }
+
+async function connect(origin) {
+  // Check the bytes served by the deployed app with the independent Rust reader.
+  // A contract failure should fail immediately, outside the startup retry loop.
+  const manifest = await waitForProfile(origin);
+  execFileSync(
+    "cargo",
+    [
+      "run",
+      "--locked",
+      "--quiet",
+      "--manifest-path",
+      "crates/wand-check/Cargo.toml",
+      "--",
+      "-",
+    ],
+    { input: manifest, stdio: ["pipe", "inherit", "inherit"] },
+  );
+  const client = new Client({
+    name: "deployed-starter-check",
+    version: "1.0.0",
+  });
+  try {
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL("/api/mcp", origin), {
+        requestInit: { headers: { authorization: "Bearer " + token } },
+      }),
+    );
+    return client;
+  } catch (error) {
+    await client.close();
+    throw error;
+  }
+}
+
 const call = async (client, name, args = {}) => {
   const result = await client.callTool({ name, arguments: args });
   assert.ok(!result.isError, name);
@@ -107,11 +135,13 @@ function deploy(tag) {
     "-e",
     `
     const fs = require("node:fs");
-    for (const path of ["test", "vendor", ".env.local", "node_modules/typescript", "node_modules/vite"]) {
+    require("node:assert/strict").equal(process.versions.node, process.argv[1]);
+    for (const path of ["test", "vendor", ".env.local", "/opt/pnpm", "node_modules/typescript", "node_modules/vite"]) {
       if (fs.existsSync(path)) throw new Error("Unexpected build file in runtime image: " + path);
     }
     if (!fs.existsSync("server.js")) throw new Error("Missing production server.");
   `,
+    nodeVersion,
   );
   docker(
     "run",

@@ -2,10 +2,10 @@
 
 Define typed actions and views for an MCP App. Wand derives the app profile, MCP tools and view resources from one definition. Your server owns identity, permissions, task state and write receipts.
 
-Install the downloaded archive alongside Zod in a Node 24 project.
+Install the downloaded archive alongside Zod in a Node 26 LTS or Node 24 project.
 
 ```sh
-pnpm add ./wand-sdk-0.1.0-beta.4.tgz zod@4.6.7
+pnpm add ./wand-sdk-0.1.0-beta.5.tgz zod@4.6.7
 ```
 
 ```ts

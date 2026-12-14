@@ -4,7 +4,7 @@ This starter is a Next.js product server with a draft lunch cart and pickup rese
 
 ## Run locally
 
-Use Node 24 and pnpm 12.8.1. In the extracted `wand-mini-app` directory, run
+Use Node 26 LTS (pinned in `.node-version`) and [pnpm 12.8.1](https://pnpm.io/installation). Node 24 is also supported. The starter needs no Rust toolchain. In the extracted `wand-mini-app` directory, run
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
@@ -42,7 +42,7 @@ If a reply is lost, repeat the pickup choice or use **Retry edit** in the cart. 
 
 ## Deploy the product server
 
-The Docker build enables [Next.js standalone output](https://nextjs.org/docs/app/api-reference/config/next-config-js/output) with `WAND_STANDALONE=1`. The runtime image runs as the `node` user and includes the server, its traced dependencies, static assets and built views. Mount a volume writable by that user at `/data`.
+The Docker build copies a pinned native pnpm executable into the build stage. It enables [Next.js standalone output](https://nextjs.org/docs/app/api-reference/config/next-config-js/output) with `WAND_STANDALONE=1`. The runtime image runs as the `node` user and includes the server, its traced dependencies, static assets and built views. Mount a volume writable by that user at `/data`.
 
 Build the container from the unpacked release. Give the server a persistent SQLite volume and set `WAND_LUNCH_IDENTITIES` in the deployment's secret store to an array of objects with `id`, a random 32-byte base64url `token`, and the permissions your account needs. The local setup shows the format. The server reads this configuration at startup. The team can replace the example authenticator in `app/api/mcp/route.ts` with its identity provider.
 

@@ -81,6 +81,7 @@ try {
   }
   await cp(join(root, "LICENSE"), join(starter, "LICENSE"));
   await cp(join(root, ".gitignore"), join(starter, ".gitignore"));
+  await cp(join(root, ".node-version"), join(starter, ".node-version"));
   await mkdir(join(starter, "scripts"));
   await cp(
     join(root, "scripts/setup-local.mjs"),
@@ -89,9 +90,11 @@ try {
   const app = JSON.parse(await readFile(join(lunch, "package.json"), "utf8"));
   app.name = "wand-mini-app";
   app.version = version;
-  app.packageManager = JSON.parse(
+  const workspace = JSON.parse(
     await readFile(join(root, "package.json"), "utf8"),
-  ).packageManager;
+  );
+  app.packageManager = workspace.packageManager;
+  app.engines = workspace.engines;
   app.dependencies["@wand/sdk"] = "file:vendor/" + sdkFile;
   app.scripts.setup = "node scripts/setup-local.mjs standalone";
   await writeFile(
