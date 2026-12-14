@@ -8,3 +8,4 @@ dist/
 next-env.d.ts
 playwright-report/
 test-results/
+crates/*/target/

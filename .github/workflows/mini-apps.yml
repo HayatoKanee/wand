@@ -29,6 +29,9 @@ jobs:
       - run: npm install --global pnpm@12.8.1
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm lint && pnpm typecheck && pnpm test
+      - run: cargo fmt --manifest-path crates/wand-check/Cargo.toml --check
+      - run: cargo clippy --manifest-path crates/wand-check/Cargo.toml --locked --all-targets -- -D warnings
+      - run: cargo test --manifest-path crates/wand-check/Cargo.toml --locked
       - run: pnpm audit --audit-level high
       - run: pnpm beta:pack
       - id: version

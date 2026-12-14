@@ -10,3 +10,4 @@ test-results/
 *.tgz
 !/vendor/wand-sdk-*.tgz
 *.sqlite*
+crates/*/target/
