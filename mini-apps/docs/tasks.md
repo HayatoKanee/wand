@@ -19,6 +19,10 @@ export const pickup = defineTask({
   name: "pickup",
   title: "Lunch pickup",
   launch: "open_pickup",
+  handoff: {
+    name: "read_pickup",
+    description: "Read this task by ID before changing its pickup time.",
+  },
   state: z.strictObject({ ...taskFields, reservationId, time }),
   actions: {
     move_pickup: z.strictObject({
@@ -46,6 +50,12 @@ A view returns a control or a list of controls. Options can be strings or object
 2. In the [browser entry](../examples/lunch/widget/pickups/main.ts), import `mountTask` from `@wand/sdk/dom` and call `mountTask(root, pickup)`. It connects through the MCP Apps bridge and returns a cleanup function. The DOM view needs no React runtime.
 3. Connect an MCP Apps host to the server. Call the launch tool, make a choice in the view and resume the task from a second client. The [consumer test](../tests/lunch.spec.ts) runs this sequence against the built package.
 
+## Give control to the right participant
+
+Use `visibility: "app"` on a handler for controls such as selecting a row in a picker. An assistant can use a model-only read. For actions either can take, use the default `"both"`. The [server bindings](../examples/lunch/src/pickup/feature.ts) illustrate these choices. Hosts use [MCP Apps metadata](https://apps.extensions.modelcontextprotocol.io/api/interfaces/app.McpUiToolMeta.html) for discovery. An authenticated HTTP caller can still request a tool directly. Enforce all permissions, ownership and the saved choice in the service.
+
+A scoped task can declare `handoff`. The server generates a separate model-only read that requires a task ID, uses the launch handler and read permission, and becomes the entry's resume action. It has no UI resource, so an assistant can read the result without reopening the view. The view refreshes through its launch read. Without `handoff`, both use the launch action. Keep both launch and resume discoverable to the model.
+
 ## Scope a selection
 
 `taskFields` adds a UUID v4 `taskId` and a nonnegative integer `revision`. `taskEditFields` adds the same fields plus a UUID v4 `operationId`. The app service issues a task ID when `open` receives `{}`. When it receives `{ taskId }`, look up that task under the authenticated account. Reject an unknown ID. For a single draft per account, omit `taskId` from both state and writes. The read then accepts only `{}`.
@@ -56,7 +66,7 @@ The DOM renderer offers a [model context update](https://github.com/modelcontext
 
 The [controller](../packages/wand/src/task-controller.ts) manages pending calls and incoming results. The [MCP Apps adapter](../packages/wand/src/mcp-view.ts) exchanges messages with the host. The [DOM renderer](../packages/wand/src/dom.ts) keeps the saved choice visible during a request. A custom renderer can use `session.canResume` to disable refresh until a scoped task has an ID.
 
-The DOM renderer uses `createTaskSession` from `@wand/sdk/task`. For a known task, `createTaskSession(task, { taskId })` pins the ID before the first result. A new task pins the ID from its first valid result. The `accept` method rejects results for other tasks and ignores older revisions. Call `session.resume()` to get the read tool and arguments for the pinned task. Its `choose` method takes a current control and a value and prepares the tool name and arguments. It adds the displayed revision and reuses the operation ID for the same request during the same mounted revision. A reload ends this local retry history.
+The DOM renderer uses `createTaskSession` from `@wand/sdk/task`. For a known task, `createTaskSession(task, { taskId })` pins the ID before the first result. A new task pins the ID from its first valid result. The `accept` method rejects results for other tasks and ignores older revisions. Call `session.resume()` to get the view’s launch tool and arguments for the pinned task. Its `choose` method takes a current control and a value and prepares the tool name and arguments. It adds the displayed revision and reuses the operation ID for the same request during the same mounted revision. A reload ends this local retry history.
 
 The product service authenticates the caller, checks ownership and validates every write. The [pickup store](../examples/lunch/src/pickup/store.ts) saves a receipt with the change. Replaying the original request returns that receipt even after another edit. Reopen the task for current state. On an uncertain outcome after a reload, read the saved state before issuing a new operation.
 

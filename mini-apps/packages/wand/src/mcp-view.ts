@@ -15,7 +15,7 @@ function response(
 }
 
 /** Translate MCP Apps messages at the edge. Credentials and full state stay out of hints. */
-export function mcpViewHost(name: string, launch: string): TaskHost {
+export function mcpViewHost(name: string, resume: string): TaskHost {
   const app = new App({ name, version: "0.1.0" }, {});
   return {
     async connect(events) {
@@ -34,14 +34,14 @@ export function mcpViewHost(name: string, launch: string): TaskHost {
       const supports = app.getHostCapabilities()?.updateModelContext;
       if (supports?.structuredContent) {
         await app.updateModelContext({
-          structuredContent: { name: launch, arguments: { taskId }, revision },
+          structuredContent: { name: resume, arguments: { taskId }, revision },
         });
       } else if (supports?.text) {
         await app.updateModelContext({
           content: [
             {
               type: "text",
-              text: `Resume with ${launch}({"taskId":"${taskId}"}) at revision ${revision}.`,
+              text: `Resume with ${resume}({"taskId":"${taskId}"}) at revision ${revision}.`,
             },
           ],
         });

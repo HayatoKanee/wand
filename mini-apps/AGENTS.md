@@ -1,6 +1,6 @@
 # Wand
 
-Wand is a frontend framework for bringing a product into AI conversations. Product teams use it to build **MCP Apps** where people and AI assistants can take turns on the same task. Start with a workflow the product already supports. A mini app can share services and components with the existing product or become its primary interface.
+Wand is a framework for shipping a product inside an AI assistant as an **MCP App**. People and assistants take turns on one saved task. App developers write TypeScript. Rust runs the compiled app and serves MCP tools and HTML views. Start with a workflow the product already supports. A mini app can share services and components with the existing product or become its primary interface.
 
 Use **Wand** as the working name. **Wand.js** is an option for the public framework name.
 
@@ -10,16 +10,17 @@ The first release uses the host's sandboxed HTML view and text tools. A future m
 
 ## Start here
 
-**Building a product with Wand?** Follow the [starter guide](examples/lunch/README.md) and its [app-author instructions](examples/lunch/AGENTS.md). They travel with the installable starter. Use the pickup workflow as a working example when you add a capability.
+**Building a product with Wand?** Follow the [starter guide](examples/lunch/README.md), [app-author instructions](examples/lunch/AGENTS.md) and [wand-app skill](.agents/skills/wand-app/SKILL.md). They travel with the installable starter. Use the pickup workflow as a working example when you add a capability.
 
-**Working on the framework?** Run commands from the directory containing this file. In the public repository this is `mini-apps/`. Use the Node 26 LTS version in [.node-version](.node-version) and the native pnpm version in [package.json](package.json). Keep Node 24 compatibility for existing users. Start with `pnpm install --frozen-lockfile --ignore-scripts` and `pnpm --filter @wand/sdk build`.
+**Working on the framework?** Run commands from the directory containing this file. In the public repository this is `mini-apps/`. Use Rust 1.92 or newer, the Node 26 LTS version in [.node-version](.node-version) and the native pnpm version in [package.json](package.json). Keep Node 24 compatibility for existing users. Start with `pnpm install --frozen-lockfile --ignore-scripts` and `pnpm --filter @wand/sdk build`.
 
 | When changing | Start with | First check |
 | --- | --- | --- |
 | Manifest fields, entry references or tool schemas | [Profile rules](docs/mini-app-profile.md), [schema source](packages/wand/src/profile.ts) and [app definition](packages/wand/src/app.ts) | Edit the source and fixtures, run `pnpm schema` for a schema change, then `pnpm --filter @wand/sdk test`. |
-| MCP dispatch or the boundary between a host and a view | [MCP server](packages/wand/src/mcp.ts), [view adapter](packages/wand/src/mcp-view.ts) and [Playwright transport](tests/host.ts) | Run the SDK tests, then `pnpm test:e2e` for the widget and text-only paths. |
+| Rust runtime, CLI and compiled app | [Runtime guide](crates/wand/README.md), [engine](crates/wand/src/engine.rs), [TypeScript bridge](packages/wand/src/native.ts) and [bundler](packages/wand/bin/build-app.mjs) | Run `cargo test --workspace --locked` and `pnpm verify`. Inspect the compiled artifact with `target/debug/wand inspect examples/lunch/.wand/app.wand`. |
+| MCP dispatch or the boundary between a host and a view | [Rust server](crates/wand/src/mcp.rs), [Node adapter](packages/wand/src/mcp.ts), [view adapter](packages/wand/src/mcp-view.ts) and [Playwright transport](tests/host.ts) | Run the SDK tests, then `pnpm test:e2e` for the widget and text-only paths. |
 | Versioned selection tasks | [Task guide](docs/tasks.md), [shared description](packages/wand/src/task-definition.ts), [server bindings](packages/wand/src/bind-task.ts), [task controller](packages/wand/src/task-controller.ts) and [DOM renderer](packages/wand/src/dom.ts) | Run the SDK tests and the two-window pickup scenario in `pnpm test:e2e`. Keep the shared module free of browser and server imports. |
-| Independent profile validation | [Rust CLI](crates/wand-check/README.md) and [fixtures](packages/wand/fixtures) | Run `cargo test --locked --manifest-path crates/wand-check/Cargo.toml` alongside SDK profile tests. |
+| Independent profile validation | [Rust CLI](crates/wand-check/README.md) and [fixtures](packages/wand/fixtures) | Run `cargo test --locked -p wand-check` alongside SDK profile tests. |
 | A product workflow | [Pickup service and actions](examples/lunch/src/pickup), [MYFATE and JJSKIN services](tests/fixtures/products/src/server) | Run `pnpm --filter @wand/lunch test` or `pnpm --filter @wand/products test` for the app you changed. |
 | What an external team installs | [Release packer](scripts/pack-beta.mjs) and [clean-consumer tests](scripts/verify-package.mjs) | After SDK archive or starter dependency changes, run `pnpm beta:lock` and review the starter lockfile. `pnpm beta:pack` creates the archives. Run `pnpm test:e2e` to install and exercise a fresh copy. |
 
@@ -36,6 +37,12 @@ The experience is `human ↔ AI host ↔ app server`. An app can have several na
 A capability names an outcome the product offers. Describe when to use it and the inputs and results an agent can rely on. Bind each typed action to the existing service that performs it. A workflow can combine capabilities from several connected apps. Each backend authorizes the calls it receives and issues a retrievable receipt for consequential writes.
 
 Let the task determine when to show a view. A cart total can be a text answer. A traveler comparing Hong Kong to London flights may want a view of the fares and journey times. Selecting an itinerary records a preference. If the traveler decides to buy, the booking service must verify approval for that itinerary, fare and currency before booking. The service records the booking reference and amount paid in a receipt the traveler can retrieve later. A person can operate the view through the host without a model call for each interaction.
+
+### Choosing the next interaction
+
+Give the host short app instructions and separate tools when a text answer and a view serve different needs. A developer can reserve a control for the view with `visibility: "app"`, offer a read only to the assistant with `"model"` or leave the default `"both"`. The assistant chooses among the tools the host offers. Visibility is a discovery hint. Keep permission checks and the preconditions for writes on the server.
+
+For a scoped task, use `handoff` to generate a read that requires the conversation's task ID. Let the person operate the view without another model call per click. The host can carry a reference through `updateModelContext` to the next user turn. Re-read the selection, even if an earlier tool result showed no choice. If the task or selection is unclear, ask. A missing selection must also prevent the write on the server.
 
 ### Discovery and invocation
 
@@ -57,7 +64,7 @@ flowchart TB
         view["Sandboxed app view"]
     end
     subgraph server["Product backend"]
-        dispatch["Wand action dispatch<br/>MCP Apps adapter"]
+        dispatch["Rust runtime and MCP server<br/>TypeScript action handlers"]
         services["Product services<br/>Rules and permissions"]
         saved[("Saved task and outcome")]
         dispatch <--> services
@@ -90,17 +97,17 @@ Publish a versioned contract that hosts and tools can implement independently of
 
 Profile 0.1 expresses capabilities through entries and their actions. Each entry names a view and provides a text fallback. An entry with no view would require a versioned profile change. The current SDK blocks actions that require transaction approval. [Profile 0.1](docs/mini-app-profile.md)
 
-Build toward an open-source release with a backend-agnostic profile. Keep its contract independent of transport, rendering library, and backend language. Use MCP Apps for the first host adapter, React for the first view integration, and Next.js for the first backend integration. A native Windows application written in C++ could expose the same contract through a future adapter.
+Build toward an open-source release with a backend-agnostic profile. Keep its contract independent of transport, rendering library, and backend language. The default path uses MCP Apps and the Rust server. The starter uses DOM and React views. Keep the Next.js adapter working for services that depend on Node APIs. A native Windows application written in C++ could expose the same contract through a future adapter.
 
 ## Developer workflow
 
 Make it straightforward to define, run, inspect, and publish an app. Give developers one place to connect existing components, service functions, and schemas to the task's state and permissions. Let them inspect the generated manifest and tool schemas.
 
-Keep the SDK focused on the profile, task contracts, action dispatch and host adapters. Keep host simulation in tests. Product integrations in `tests/fixtures/` are private consumers. The standalone starter serves its manifest and MCP endpoint. Hosts render views obtained through MCP.
+Keep the SDK focused on the profile, task contracts, action dispatch and host adapters. The Rust runner owns MCP transport, the embedded JS engine and access to configured storage. The portable factory must be deterministic across invocations. Use only the [runtime capabilities](packages/wand/src/runtime.ts) and bundled modules in its import graph. Keep host simulation in tests. Product integrations in `tests/fixtures/` are private consumers. The standalone starter serves its manifest and MCP endpoint. Hosts render views obtained through MCP.
 
 Run `pnpm verify` for the starter’s in-memory MCP check before creating a local account. For interactive changes, run `pnpm test:e2e`. The [browser tests](tests/lunch.spec.ts) use the official MCP Apps bridge to render the packed view in an isolated frame. Drive a choice in the view, continue with a separate MCP client and reopen the task. Verify the saved result and an unaffected resource. For scoped tasks, keep two tasks open on one account. Wait for a visible change or protocol response. Use fresh credentials and a fresh database per run.
 
-Support coding agents as app authors. The standalone starter carries its own `AGENTS.md`. An author can inspect the generated JSON manifest, run a scoped test and verify a workflow from the same checkout a human uses. Keep app authoring in TypeScript. The cart demonstrates React and the pickup task demonstrates plain DOM controls. Use the published fixtures to evaluate implementations in other languages, including Rust. [Framework design references](docs/framework-design.md)
+Support coding agents as app authors. The standalone starter carries its own `AGENTS.md` and skill. The assistant using the deployed app discovers its instructions and tools through MCP. A coding skill is unnecessary for that interaction. An author can inspect the generated JSON manifest, run a scoped test and verify a workflow from the same checkout a human uses. Keep app authoring in TypeScript. The cart demonstrates React and the pickup task demonstrates plain DOM controls. Use the published fixtures to evaluate implementations in other languages, including Rust. [Framework design references](docs/framework-design.md)
 
 ## Engineering standards
 
@@ -113,13 +120,16 @@ Build Wand as a maintained framework from the first release. Keep the first rele
 - Require review and passing CI for the revision being merged. Run type checks, lint, unit tests, and protocol integration tests. Test the built package in a clean consumer app in both development and production modes. Add regression tests for behavior fixes.
 - Publish from reviewed revisions through protected CI. Use an opt-in prerelease channel, check the package to be published, and verify the supported host before a stable release. Publish the supported versions and a private vulnerability reporting route.
 
-Before merging, check `pnpm lint`, `pnpm typecheck` and `pnpm test`. Install the test browser with `pnpm exec playwright install chromium` and use `pnpm test:e2e` for changes to a public workflow or package boundary. A release also runs `node scripts/test-container.mjs` against the archives from `pnpm beta:pack`. This check needs Docker and Rust 1.92 or newer. It feeds each deployed manifest to `wand-check` before invoking the app. State the commit, host, user-visible result and any unverified part in the PR. For contributor friction, record the smallest repeatable case with synthetic inputs. [How to contribute](README.md#join-the-project)
+Before merging, check `pnpm lint`, `pnpm typecheck`, `pnpm test`, `cargo fmt --all --check`, `cargo clippy --workspace --locked --all-targets -- -D warnings` and `cargo test --workspace --locked`. Install the test browser with `pnpm exec playwright install chromium` and use `pnpm test:e2e` for changes to a public workflow or package boundary. A release also runs `node scripts/test-container.mjs` against [archives with the target Linux CLI](docs/release.md#build-release-archives). This check needs Docker and Rust 1.92 or newer. It feeds each deployed manifest to `wand-check` before invoking the app. State the commit, host, user-visible result and any unverified part in the PR. For contributor friction, record the smallest repeatable case with synthetic inputs. [How to contribute](README.md#join-the-project)
+
+Use the optional [model test](docs/agent-test.md) only with a local inference endpoint and synthetic data. Never assume free text proves a write. Check the persisted result, replay and untouched resource. Keep live inference out of required CI.
 
 ## Security
 
 - Treat model output, tool arguments, and widget messages as untrusted input. Validate them at runtime. Resolve user identity on the server and check permissions and resource ownership on every action.
 - Isolate widget code in the host, allow only the capabilities and data it needs, and keep server code and secrets out of the browser bundle. Check that host messages come through the expected bridge and session.
 - Require the server to verify the person's approval for the exact transaction before performing a consequential action such as placing a paid order. Test cross-user access, invalid inputs, stale state, and replayed writes at the boundaries that enforce those rules.
+- Only execute trusted app bundles. The `inspect` command runs the app factory. Use `wand-check` for data-only validation. Keep secrets out of app code and use the serving process to resolve identities.
 - Pin CI actions by commit SHA, grant jobs only the permissions they need, scan dependencies, and keep publishing credentials out of jobs that run pull request code.
 
 ## First product integrations

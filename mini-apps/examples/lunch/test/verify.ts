@@ -1,5 +1,6 @@
+import { withTestServer } from "./server.ts";
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import {
   Client,
   StreamableHTTPClientTransport,
@@ -7,30 +8,10 @@ import {
 import { validateProfile } from "@wand/sdk";
 import { pickupActions, pickupState } from "../src/pickup/contract.ts";
 
-// The import order matters. The real routes read their configuration at startup.
-const token = randomBytes(32).toString("base64url");
-process.env.WAND_LUNCH_DB = ":memory:";
-process.env.WAND_LUNCH_IDENTITIES = JSON.stringify([
-  {
-    id: "installation-check",
-    token,
-    permissions: ["pickup:read", "pickup:select", "pickup:reschedule"],
-  },
-]);
-const { POST } = await import("../app/api/mcp/route.ts");
-const { GET } = await import("../app/api/profile/route.ts");
-const profile = validateProfile(await GET().json());
 const client = new Client({ name: "wand-install-check", version: "1.0.0" });
-const endpoint = new URL("http://127.0.0.1/api/mcp");
-// Route the real MCP HTTP client directly to the handler. No port or external account is needed.
-const transport = new StreamableHTTPClientTransport(endpoint, {
-  requestInit: { headers: { authorization: `Bearer ${token}` } },
-  fetch: (url, init) => POST(new Request(url, init)),
-});
-
 async function read(taskId?: string) {
   const result = await client.callTool({
-    name: pickupActions.open,
+    name: taskId ? pickupActions.read : pickupActions.open,
     arguments: taskId ? { taskId } : {},
   });
   assert.ok(!result.isError, "Opening the task failed.");
@@ -45,12 +26,46 @@ async function read(taskId?: string) {
 }
 
 try {
-  assert.equal(
-    (await POST(new Request(endpoint, { method: "POST" }))).status,
-    401,
+  await withTestServer(
+    ["pickup:read", "pickup:select", "pickup:reschedule"],
+    verify,
   );
+} finally {
+  await client.close();
+}
+
+async function verify(endpoint: URL, token: string) {
+  const profile = validateProfile(
+    await (await fetch(new URL("/api/profile", endpoint))).json(),
+  );
+  assert.equal((await fetch(endpoint, { method: "POST" })).status, 401);
+  assert.equal(
+    (
+      await fetch(endpoint, {
+        method: "POST",
+        headers: { Origin: "https://outside.invalid" },
+      })
+    ).status,
+    403,
+  );
+  const transport = new StreamableHTTPClientTransport(endpoint, {
+    requestInit: {
+      redirect: "error",
+      headers: { authorization: `Bearer ${token}` },
+    },
+  });
   await client.connect(transport);
   const { tools } = await client.listTools();
+  assert.equal(profile.entries.pickups?.state.resume, pickupActions.read);
+  assert.ok(client.getInstructions()?.includes(pickupActions.read));
+  assert.deepEqual(
+    tools.find((t) => t.name === pickupActions.select)?._meta?.ui,
+    { visibility: ["app"] },
+  );
+  assert.deepEqual(
+    tools.find((t) => t.name === pickupActions.read)?._meta?.ui,
+    { visibility: ["model"] },
+  );
   assert.deepEqual(
     tools.map((tool) => tool.name).sort(),
     Object.keys(profile.actions).sort(),
@@ -82,6 +97,19 @@ try {
   const initial = await read();
   const { taskId, revision } = initial;
   const reservationId = initial.reservations[1]!.id;
+  // A well-formed request with a real reservation ID still needs a saved choice.
+  const unselected = await client.callTool({
+    name: pickupActions.reschedule,
+    arguments: {
+      taskId,
+      revision,
+      reservationId,
+      time: "13:00",
+      operationId: randomUUID(),
+    },
+  });
+  assert.equal(unselected.isError, true);
+  assert.deepEqual(await read(taskId), initial);
   const select = {
     name: pickupActions.select,
     arguments: { taskId, revision, reservationId, operationId: randomUUID() },
@@ -122,6 +150,4 @@ try {
   console.log(
     "Passed pickup selection, rescheduling, retry, text fallback and resume in memory.",
   );
-} finally {
-  await client.close();
 }

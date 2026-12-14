@@ -10,7 +10,7 @@ The right amount of UI depends on the decision. A cart total can fit in one sent
 
 The hard part is what happens after the person says “this one.” A [developer reported stale selections](https://github.com/openai/openai-apps-sdk-examples/issues/221) on later turns. Another [reported separate connections for the view and the model](https://github.com/modelcontextprotocol/ext-apps/issues/481). These reports illustrate failure cases a product team can test. They don't establish how often a given host fails.
 
-In the [pickup example](../examples/lunch/src/pickup/feature.ts), calling `open_pickups({})` starts a task with no selection. A second conversation gets a different task ID. Selecting a reservation saves it for that task. Both conversations see the same reservation times. The assistant can read the current selection and revision with `open_pickups({ taskId })`.
+In the [pickup example](../examples/lunch/src/pickup/feature.ts), calling `open_pickups({})` starts a task with no selection. A second conversation gets a different task ID. Selecting a reservation saves it for that task. Both conversations see the same reservation times. The assistant reads the saved selection and revision with `read_pickups({ taskId })`. The host can reopen the view with `open_pickups({ taskId })`.
 
 The [browser test](../tests/lunch.spec.ts) opens two tasks on the same account. The first picks rice, the second picks noodles. The [service](../examples/lunch/src/pickup/store.ts) rejects a stale edit. Refreshing the first task still shows rice selected. A subsequent edit changes only the rice pickup. Replaying the first receipt leaves later edits intact.
 
@@ -50,4 +50,12 @@ Exact's `CLAUDE.md` imports `AGENTS.md` and sends app authors to a short getting
 
 ## Where Rust fits
 
-The [Rust validator](../crates/wand-check/README.md) checks the SDK's published profile and reference rules without Node. It runs outside the browser, so it works independently of host support for WebAssembly. The deployment check pipes each live manifest into the Rust CLI before calling the server. App authors can use TypeScript without installing Rust. [pnpm 12](https://pnpm.io/blog/releases/12.0) is a native Rust program that resolves the JavaScript dependencies in the lockfile. The Next.js starter still runs on Node. Revisit a Rust runtime or build tool when a real integration requires it or a measured bottleneck justifies the maintenance cost. [Conformance fixtures](../packages/wand/fixtures) · [Next.js compiler](https://nextjs.org/docs/architecture/nextjs-compiler)
+We use Rust for the [CLI and MCP server](../crates/wand/README.md). The TypeScript factory declares actions, their services and the view assets. A build bundles this code for QuickJS. The serving process resolves the caller, exposes tools and resources, and owns a SQLite connection. Each invocation starts with fresh JS globals. The [independent profile checker](../crates/wand-check/README.md) reads data without executing the app.
+
+This boundary gives a deployment a native executable and a single app file. It also limits the libraries available to app code. Services that need network calls, Node packages or an external identity provider can use the [Node adapter](../packages/wand/src/mcp.ts). Keep testing the same handoff in both runtimes. A native server still serves sandboxed HTML. Native controls depend on support in the host.
+
+## What each agent receives
+
+A coding agent works in the checkout. It uses the [author skill](../.agents/skills/wand-app/SKILL.md), CLI, manifest and tests. The assistant interacting with a person gets MCP initialization instructions, tool schemas and results. The host can render a view immediately after the launch tool returns. A view can make additional calls without the model generating another message.
+
+In the [model test](agent-test.md) the host attaches the latest view update to the person's next turn. The update carries a read tool name, a task ID and a revision. It may be stale, and the actual selection may have changed. The service must reject a move before a selection exists, a move of a different reservation, or a stale write. The assistant's instructions make those cases easier to explain.

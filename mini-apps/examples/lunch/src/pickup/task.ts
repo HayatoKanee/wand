@@ -12,6 +12,11 @@ export const pickups = defineTask({
   title: "Pickup reservations",
   state: pickupState,
   launch: pickupActions.open,
+  handoff: {
+    name: pickupActions.read,
+    description:
+      "Read this task's saved choice and current times without reopening the picker. Use the taskId from this conversation before changing a pickup.",
+  },
   actions: {
     [pickupActions.select]: pickupEdit,
     [pickupActions.reschedule]: scheduleEdit,

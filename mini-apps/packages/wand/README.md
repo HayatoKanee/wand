@@ -1,41 +1,56 @@
 # @wand/sdk
 
-Define typed actions and views for an MCP App. Wand derives the app profile, MCP tools and view resources from one definition. Your server owns identity, permissions, task state and write receipts.
+Build an MCP App in TypeScript. Define the work the assistant can do, the controls a person can use and the saved result they share. Wand derives the profile, tools and view resources from the same app definition.
 
-Install the downloaded archive alongside Zod in a Node 26 LTS or Node 24 project.
+The [starter](https://github.com/HayatoKanee/wand/tree/main/mini-apps/examples/lunch) includes this SDK. For an existing project, install the matching archive from [GitHub Releases](https://github.com/HayatoKanee/wand/releases).
 
 ```sh
-pnpm add ./wand-sdk-0.1.0-beta.5.tgz zod@4.6.7
+pnpm add ./wand-sdk-0.1.0-beta.6.tgz zod@4.6.7
 ```
+
+## One app, two ways to interact
 
 ```ts
+// src/server/app.ts
 import { defineApp } from "@wand/sdk";
-import { createMcpHandlerForApp } from "@wand/sdk/mcp";
-import { authenticate, cart, pickups } from "./product.js";
+import type { Runtime } from "@wand/sdk/runtime";
+import { cart, pickups } from "./product.js";
 
-const app = defineApp({
-  id: "example.lunch",
-  title: "Lunch",
-  version: "1.0.0",
-  features: [cart, pickups],
-});
-
-export const POST = createMcpHandlerForApp(app, { authenticate });
+export default function createApp(runtime: Runtime) {
+  return defineApp({
+    id: "example.lunch",
+    title: "Lunch",
+    version: "1.0.0",
+    instructions:
+      "Answer totals with read_cart. Open the editor when the person wants to make changes.",
+    features: [cart(runtime), pickups(runtime)],
+  });
+}
 ```
 
-Each feature supplies its own actions, views and entries. Duplicate names within a category fail at registration. An app can also declare those three maps directly. The generated [profile](https://github.com/HayatoKanee/wand/blob/main/mini-apps/docs/mini-app-profile.md) stays at version 0.1.
+Each feature supplies actions, views and entries. The server resolves identity. Actions validate inputs and outputs, check permissions and call a service. The service verifies ownership, saves changes and returns the original receipt on a retry. Duplicate names in a category fail at registration.
 
-| Import                          | Responsibility                                                                                             |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `@wand/sdk`                     | Define actions, bind a task, assemble an app and validate profiles                                         |
-| `@wand/sdk/task`                | Describe choices and schemas with `defineTask` and `Select`. Use `createTaskSession` for a custom renderer |
-| `@wand/sdk/dom`                 | Mount a task in an MCP Apps view with `mountTask(root, task)`                                              |
-| `@wand/sdk/mcp`                 | Serve tools and HTML resources over HTTP                                                                   |
-| `@wand/sdk/bearer`              | Authenticate configured Node.js test accounts                                                              |
-| `@wand/sdk/profile.schema.json` | Validate the structure of an external profile with a JSON Schema validator                                 |
+- Give a read a clear description and a text summary. Use a separate launch action to display controls. The host receives app instructions during MCP initialization.
+- An action's `visibility` can be `"model"`, `"app"` or `"both"` (default). Hosts use this to route tools. Always authorize on the server. A request for an app-only tool cannot establish that a person approved it.
+- For parallel tasks, include `taskFields` in state and `taskEditFields` in writes. Set `handoff: { name, description }` on `defineTask` to generate a model-only read of the current task. The person can choose in the view and the assistant can resume by ID without opening another view.
+- The DOM renderer shares the task reference on supporting hosts. Read the server's latest state before editing. When a reference is missing, ask which task to resume.
 
-For tasks with multiple instances, spread `taskFields` into the state and `taskEditFields` into every write. The service issues a UUID v4 and verifies ownership on every call. When restoring a known task, use `createTaskSession(task, { taskId })` to check the first result against the requested ID. A custom renderer can check `session.canResume` before offering a refresh. The DOM renderer reads the launch arguments from the host.
+## Build and serve
 
-The optional `wand-build-views` command bundles each `widget/<name>/index.html` into `.wand/<name>/index.html`. It requires Vite and `vite-plugin-singlefile`. The SDK has no React requirement.
+Use the matching `wand` executable and the starter's build scripts. Node 26 or 24, pnpm, Rolldown, Vite and `vite-plugin-singlefile` are build dependencies. `wand build` compiles the app and bundles the HTML from `widget/index.html` and `widget/<name>/index.html`. Run `wand inspect` to see the generated tools or `wand inspect --profile` for the open profile.
 
-[Task guide](https://github.com/HayatoKanee/wand/blob/main/mini-apps/docs/tasks.md) · [Starter](https://github.com/HayatoKanee/wand/tree/main/mini-apps/examples/lunch) · [Beta releases](https://github.com/HayatoKanee/wand/releases)
+`wand serve` runs the bundle in the Rust MCP server. The TypeScript factory must produce the same definition on every call. Only open the database or generate IDs during action execution. This runtime supports bundled views, UUIDs and SQLite. It has no Node modules, network client or persistent JS globals. Use the Node adapter for an existing HTTP service that needs Node APIs.
+
+| Import                          | Use                                                                                            |
+| ------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `@wand/sdk`                     | Define actions, bind tasks, assemble an app and validate profiles                              |
+| `@wand/sdk/runtime`             | Import the `Runtime` and `SqliteDatabase` types                                                |
+| `@wand/sdk/task`                | Describe choices with `defineTask` and `Select`. Use `createTaskSession` for a custom renderer |
+| `@wand/sdk/dom`                 | Mount a task with `mountTask(root, task)`                                                      |
+| `@wand/sdk/mcp`                 | Serve the same app through `createMcpHandlerForApp(app, { authenticate })` on Node             |
+| `@wand/sdk/bearer`              | Configure test accounts for the Node adapter                                                   |
+| `@wand/sdk/profile.schema.json` | Validate the structure of an external profile                                                  |
+
+React is optional. The standalone `wand-build-views` command builds only the HTML for a project serving its own MCP endpoint.
+
+[Task guide](https://github.com/HayatoKanee/wand/blob/main/mini-apps/docs/tasks.md) · [Profile 0.1](https://github.com/HayatoKanee/wand/blob/main/mini-apps/docs/mini-app-profile.md)

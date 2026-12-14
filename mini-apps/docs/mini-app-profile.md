@@ -8,6 +8,8 @@ The server owns durable state. In profile 0.1, the output of the resume action i
 
 The first adapter uses MCP Apps. It attaches a standard UI resource to each launch tool and returns a text result alongside validated structured data. Clients that only support tools can use that text result. A host that renders the view supplies sandboxing and a bridge for tool calls.
 
+MCP server instructions, view resource URIs, tool visibility and model context notifications belong to the adapter. They do not change profile 0.1. A separate read tool for a handoff is an ordinary authorized action referenced by `state.resume`. The profile contains no private context or bearer credentials.
+
 Independent validators can run the JSON files distributed under `fixtures/`. The `valid.json` manifest passes both stages. `invalid-empty-entries.json` fails JSON Schema validation. `invalid-view-reference.json` passes JSON Schema validation and fails the entry-to-view reference check. [Conformance fixtures](../packages/wand/fixtures)
 
 The SDK preserves a committed write's validated result if formatting its summary fails. A text-only client receives a confirmation and can reopen the task. The fallback keeps structured fields out of the transcript. Backends own operation identity and receipt storage. [Schema tests](../packages/wand/test/profile.test.mjs) · [Consumer tests](../tests/lunch.spec.ts)

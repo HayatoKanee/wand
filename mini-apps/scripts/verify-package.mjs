@@ -1,19 +1,11 @@
 import { execFileSync, spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import {
-  cp,
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { startCatalog } from "../tests/fixtures/catalog.mjs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import {
@@ -23,6 +15,7 @@ import {
 } from "./beta-assets.mjs";
 import { verifySdk } from "./verify-sdk.mjs";
 import { renamePickupView } from "./rename-pickup-view.mjs";
+import products from "../tests/fixtures/products/package.json" with { type: "json" };
 import workspace from "../package.json" with { type: "json" };
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -54,10 +47,42 @@ function freePort() {
   });
 }
 
+async function verifyBuildFailure(binary, cwd) {
+  const source = join(cwd, "src/server/app.ts");
+  const output = join(cwd, ".wand/app.wand");
+  const original = await readFile(source, "utf8");
+  const bundle = await readFile(output);
+  try {
+    await writeFile(source, 'import "node:fs";\n' + original);
+    assert.throws(
+      () => execFileSync(binary, ["build"], { cwd, stdio: "pipe" }),
+      (error) =>
+        /node:fs is unavailable in Wand/.test(error.stdout + error.stderr),
+      "Portable app code should reject Node-only imports.",
+    );
+    assert.ok(
+      bundle.equals(await readFile(output)),
+      "A failed build replaced the last working app.",
+    );
+  } finally {
+    await writeFile(source, original);
+  }
+}
+
 try {
   const release = process.env.WAND_TEST_RELEASE_DIR ?? temporary;
   if (!process.env.WAND_TEST_RELEASE_DIR) await pnpm(["beta:pack", release]);
   await verifyAssets(release);
+  const binary = process.env.WAND_BINARY ?? join(root, "target/debug/wand");
+  if (!process.env.WAND_BINARY)
+    execFileSync("cargo", ["build", "--locked", "-p", "wand"], {
+      cwd: root,
+      stdio: "inherit",
+    });
+  const nativeEnv = {
+    ...process.env,
+    PATH: dirname(binary) + delimiter + process.env.PATH,
+  };
   if (!comparison) {
     await verifySdk(release, join(temporary, "sdk-only"), pnpm);
     const repeat = join(temporary, "repacked");
@@ -89,6 +114,7 @@ try {
         ]
       : [
           ["lunch", "examples/lunch"],
+          ["next", "examples/lunch"],
           ["products", "tests/fixtures/products"],
         ];
     for (const [suite, source] of suites) {
@@ -96,14 +122,16 @@ try {
       const started = performance.now();
       const consumer = join(temporary, suite);
       if (isLunch) {
-        await mkdir(consumer);
-        execFileSync("tar", [
-          "-xzf",
-          join(release, starter),
-          "-C",
-          consumer,
-          "--strip-components=1",
-        ]);
+        execFileSync(
+          binary,
+          ["init", consumer, "--starter", join(release, starter)],
+          { stdio: "inherit" },
+        );
+        const skill = ".agents/skills/wand-app/SKILL.md";
+        assert.equal(
+          await readFile(join(consumer, skill), "utf8"),
+          await readFile(join(root, skill), "utf8"),
+        );
         assert.equal(
           await readFile(join(consumer, ".node-version"), "utf8"),
           await readFile(join(root, ".node-version"), "utf8"),
@@ -111,6 +139,7 @@ try {
         const starterPackage = JSON.parse(
           await readFile(join(consumer, "package.json"), "utf8"),
         );
+        assert.equal(starterPackage.dependencies.next, undefined);
         assert.deepEqual(starterPackage.engines, workspace.engines);
         assert.equal(starterPackage.packageManager, workspace.packageManager);
         await pnpm(
@@ -123,13 +152,43 @@ try {
           consumer,
         );
         if (suite === "lunch") {
-          await pnpm(["verify"], consumer);
-          for (const path of [".env.local", ".wand/lunch.sqlite"])
+          assert.throws(
+            () =>
+              execFileSync(
+                binary,
+                ["init", consumer, "--starter", join(release, starter)],
+                { stdio: "pipe" },
+              ),
+            /choose a new project directory/,
+          );
+          await pnpm(["verify"], consumer, nativeEnv);
+          await verifyBuildFailure(binary, consumer);
+          const inspect = (...args) =>
+            JSON.parse(
+              execFileSync(binary, ["inspect", ...args], {
+                cwd: consumer,
+                encoding: "utf8",
+              }),
+            );
+          const catalog = inspect();
+          assert.deepEqual(inspect("--profile"), catalog.profile);
+          assert.equal(catalog.tools.length, 7);
+          assert.equal(catalog.resources.length, 2);
+          for (const path of [
+            ".env.local",
+            ".wand/identities.json",
+            ".wand/lunch.sqlite",
+            ".wand/app.sqlite",
+          ])
             await assert.rejects(stat(join(consumer, path)), {
               code: "ENOENT",
             });
         }
         await pnpm(["setup"], consumer);
+        assert.equal(
+          (await stat(join(consumer, ".wand/identities.json"))).mode & 0o777,
+          0o600,
+        );
         const git = (...args) =>
           execFileSync("git", args, { cwd: consumer, encoding: "utf8" }).trim();
         git("init", "--quiet");
@@ -177,6 +236,22 @@ try {
         );
       }
 
+      if (isLunch && suite !== "lunch") {
+        // Install the optional Node adapter only in the compatibility consumer.
+        await cp(join(root, "tests/fixtures/next-lunch"), consumer, {
+          recursive: true,
+        });
+        await pnpm(
+          [
+            "add",
+            "--save-exact",
+            "next@" + products.dependencies.next,
+            "--ignore-scripts",
+            "--prefer-offline",
+          ],
+          consumer,
+        );
+      }
       if (suite === "mcp-use") {
         await cp(
           join(root, "benchmarks/mcp-use/build-view.mjs"),
@@ -207,9 +282,13 @@ try {
       }
       for (const mode of comparison
         ? ["development"]
-        : ["development", "production"]) {
-        if (suite === "lunch" && mode === "production")
+        : suite === "lunch"
+          ? ["native-dev", "native"]
+          : ["development", "production"]) {
+        if (isLunch && (mode === "native" || mode === "production"))
           await renamePickupView(consumer);
+        if (mode === "native")
+          execFileSync(binary, ["build"], { cwd: consumer, stdio: "inherit" });
         const port = await freePort();
         const token = () => randomBytes(32).toString("base64url");
         const permissions = isLunch
@@ -239,9 +318,7 @@ try {
             ? ["cart:read", "pickup:read"]
             : [permissions[0]],
         };
-        console.log(
-          `Testing the packed SDK with ${suite} in Next.js ${mode} mode.`,
-        );
+        console.log(`Testing the packed SDK with ${suite} in ${mode} mode.`);
         await pnpm(
           [
             "exec",
@@ -258,7 +335,8 @@ try {
           ],
           root,
           {
-            ...process.env,
+            ...nativeEnv,
+            WAND_BINARY: binary,
             WAND_TEST_APP: consumer,
             WAND_TEST_SUITE: isLunch ? "lunch" : "products",
             WAND_TEST_MODE: mode,
@@ -269,6 +347,13 @@ try {
             ...(isLunch
               ? {
                   WAND_TEST_RECOVERY_TOKEN: recovery.token,
+                  WAND_IDENTITIES: JSON.stringify([
+                    alice,
+                    bob,
+                    reader,
+                    recovery,
+                  ]),
+                  WAND_DB: join(temporary, `${suite}-${mode}.sqlite`),
                   WAND_LUNCH_IDENTITIES: JSON.stringify([
                     alice,
                     bob,

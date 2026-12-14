@@ -1,4 +1,4 @@
-import { lunch } from "../../../src/server/app.ts";
+import { lunch } from "../../../src/server/next.ts";
 
 export function GET() {
   return Response.json(lunch.profile);

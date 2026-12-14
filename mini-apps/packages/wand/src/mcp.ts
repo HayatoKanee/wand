@@ -30,11 +30,15 @@ export function createMcpHandlerForApp(
     ([name, definition]) => {
       const action = app.actions[name];
       if (!action) throw new Error(`Missing handler for action "${name}".`);
+      const visibility = action.visibility ?? "both";
       return {
         name,
         action,
         uri: launches.get(name),
         config: {
+          ...(visibility === "both"
+            ? {}
+            : { _meta: { ui: { visibility: [visibility] } } }),
           description: definition.description,
           inputSchema: fromJsonSchema(definition.inputSchema),
           outputSchema: fromJsonSchema(definition.outputSchema),
@@ -59,11 +63,14 @@ export function createMcpHandlerForApp(
     }
 
     const handler = createMcpHandler(() => {
-      const server = new McpServer({
-        name: app.profile.id,
-        title: app.profile.title,
-        version: app.profile.version,
-      });
+      const server = new McpServer(
+        {
+          name: app.profile.id,
+          title: app.profile.title,
+          version: app.profile.version,
+        },
+        { instructions: app.instructions },
+      );
 
       for (const [name, view] of Object.entries(app.views)) {
         const uri = resourceUri(name);
@@ -111,7 +118,10 @@ export function createMcpHandlerForApp(
           registerAppTool(
             server,
             name,
-            { ...config, _meta: { ui: { resourceUri: uri } } },
+            {
+              ...config,
+              _meta: { ui: { ...config._meta?.ui, resourceUri: uri } },
+            },
             run,
           );
         } else {

@@ -1,46 +1,70 @@
 # Verify a Wand beta
 
-The first release ships the SDK and starter as two tarballs on GitHub. The starter vendors the same SDK. The default toolchain is Node 26 LTS and pnpm 12.8.1. Release CI installs the native pnpm binary from the same pinned Docker stage used by the standalone starter. It checks the same two archives on Node 26 and 24. Docker and Rust 1.92 or newer are required for the deployment check.
+The complete GitHub candidate contains a TypeScript SDK, a standalone starter, native CLIs for Linux x64, Linux arm64 and macOS arm64, and `SHA256SUMS`. The starter vendors the exact SDK archive. CI checks the same app archives on Node 26 and 24. Node and pnpm build the app. The final image runs the native executable and the app bundle.
 
-## From a clean checkout
+## Build release archives
 
-Run the [verification commands](../README.md#verify-changes). Before installing, the browser and container checks verify the version, SHA-256 hashes, embedded SDK and allowed routes in the starter. Use the same release directory throughout the run.
+Run [the workspace checks](../README.md#verify-changes) with Rust 1.92 or newer. CI compiles and runs each CLI on its target architecture. The Linux binaries use musl. The following commands build one Linux CLI on a matching Linux host with `musl-tools` installed.
 
-| Check                | What to look for                                                                                                                                                                                                                                              |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TypeScript and Rust  | A scoped task has a task ID on each write. The schema and reference fixtures agree across languages.                                                                                                                                                          |
-| SDK alone            | The [consumer](../tests/fixtures/sdk-consumer.ts) compiles and runs all six public import paths in a clean project with only the SDK and Zod as direct dependencies.                                                                                          |
-| Fresh starter        | Run `pnpm verify` before `pnpm setup`. The command checks the built views and both pickup writes in memory. The browser suite opens both workflows in development and production.                                                                             |
-| Interrupted writes   | Drop the first successful reply after a selection or cart edit. The retry sends the same arguments, including the operation ID, and the saved revision increases once.                                                                                        |
-| Two conversations    | Choose rice in A and noodles in B. Refresh the stale task A, move rice and verify the noodle time in B. Reload with A's task reference. Check the other account and a read-only actor.                                                                        |
-| Integration fixtures | MYFATE returns the same cited section to both callers. JJSKIN uses separate synthetic credentials against the local catalog fixture.                                                                                                                          |
-| Local deployment     | The container must run the version in `.node-version`. Rust validates each served manifest. The first container advertises the cart tools. A second deployment registers pickups. A renamed view, restart and retry preserve the cart and the pickup receipt. |
+```sh
+case "$(uname -m)" in
+  x86_64) platform=linux-x64; target=x86_64-unknown-linux-musl ;;
+  aarch64) platform=linux-arm64; target=aarch64-unknown-linux-musl ;;
+  *) exit 1 ;;
+esac
+rustup target add "$target"
+env "CC_${target//-/_}=musl-gcc" cargo build --release --locked -p wand --target "$target"
+dir="$PWD/.wand/cli/wand-cli-$platform"
+mkdir -p "$dir"
+cp "target/$target/release/wand" "$dir/wand"
+"$dir/wand" --version
+```
 
-## Rebuild the same files
+Supply `wand-cli-<platform>/wand` for each platform under `WAND_CLI_DIR`. Locally the packer accepts a subset. The release workflow requires all three. Keep different builds in separate output directories.
 
-The framework and standalone starter have separate lockfiles. Normal packaging uses a frozen [starter lockfile](../scripts/starter/pnpm-lock.yaml) and checks the SDK tarball integrity. On a new machine pnpm can fetch registry metadata to verify its supply-chain rules. It keeps the locked dependency versions.
+```sh
+out=$(mktemp -d)
+WAND_CLI_DIR="$PWD/.wand/cli" pnpm beta:pack "$out"
+(cd "$out" && sha256sum --check SHA256SUMS)
+WAND_BINARY="$dir/wand" WAND_TEST_RELEASE_DIR="$out" pnpm test:e2e
+WAND_TEST_RELEASE_DIR="$out" node scripts/test-container.mjs
+```
 
-Always verify downloads against the `SHA256SUMS` from that build. The browser suite then repacks into an empty directory and compares the uncompressed tar streams byte for byte. This catches changed files and metadata while allowing different versions of zlib to compress identical content differently.
+The last command needs Docker and the CLI archive for the Docker server's Linux architecture. Without `WAND_CLI_DIR`, `pnpm beta:pack` creates the SDK and starter for source-level checks. In a checkout `pnpm test:e2e` can build the local executable with Cargo.
 
-After changing the SDK tarball, the starter dependencies or the package manager version, run `pnpm beta:lock` from the framework workspace. Review the resulting dependency changes and commit the updated lockfile with the source. Then run `pnpm beta:pack` and the clean consumer checks. Teams working inside an extracted starter use its own lockfile as usual.
+## What must pass
+
+| Check               | Evidence                                                                                                                                                                                                                                                        |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Profile and catalog | The independent Rust validator and TypeScript SDK agree on the fixtures. `wand inspect --profile` matches the profile inside `wand inspect`.                                                                                                                    |
+| Clean consumers     | [SDK-only consumer](../tests/fixtures/sdk-consumer.ts) compiles and runs with only the SDK and Zod. The fresh starter initializes in a new directory, passes `pnpm verify` before setup, and preserves a working bundle after a rejected Node import.           |
+| Runtime             | A new JS context sees durable state and no previous globals. A timed-out transaction rolls back. Native serving works with no executables on PATH.                                                                                                              |
+| Human and assistant | The host renders both views. A separate text client reads the saved selection, changes one reservation and reopens it. Two tasks keep separate choices. A stale request, missing selection, different account and read-only actor cannot make the change.       |
+| Lost replies        | The cart and pickup retry with the same operation ID. The original receipt remains retrievable after later edits.                                                                                                                                               |
+| Compatibility       | Native development and serving, plus the optional Next.js adapter in development and production. MYFATE and JJSKIN use synthetic product fixtures.                                                                                                              |
+| Deployment          | Start with only the cart. Deploy pickups and a renamed view by changing app files. Validate each live manifest, read the advertised HTML over MCP and check receipts through redeployment and restart. Inspect the non-root runtime image for unexpected files. |
+
+## Verify the package bytes
+
+After changing SDK contents, starter dependencies or pnpm, run `pnpm beta:lock` and review the [starter lockfile](../scripts/starter/pnpm-lock.yaml). Normal packaging checks the embedded SDK integrity and uses a frozen lockfile. The browser suite verifies downloaded checksums, repacks and compares the uncompressed tar streams byte for byte. This allows zlib implementations to compress identical data differently.
 
 ## Try another host
 
-Connect an MCP Apps host to the authenticated starter endpoint. Use a disposable account and an empty database. Record the host name and version, candidate commit and whether context updates are supported. Keep credentials out of screenshots and test results.
+Connect a compatible host to the authenticated starter endpoint with a disposable account. Record the exact revision, host version and which context updates it supports. Use a new database each time.
 
-1. Call `open_pickups` with `{}`. Select Rice lunch in the rendered view.
-2. Ask the assistant to move that pickup to 13:00. If the host cannot pass the reference, provide it explicitly. Record whether the assistant needed this help.
-3. Verify that the assistant read the intended task ID and supplied the matching reservation, revision and operation ID. Reopen the task. Check both lunch times.
-4. Repeat with a second conversation. If the task is ambiguous, the assistant should ask for a selection. A reference host with manual calls tests the bridge. Record an actual model turn separately.
+1. Open the pickup task and select Rice lunch in the rendered view.
+2. Ask to move that pickup to 13:00. Record whether the host passed the task ID or the person had to provide it.
+3. Verify the saved selection was read before editing. Reopen both reservations and retry the original write.
+4. Repeat in another conversation. With no selection, check that the person is asked to choose. Record model behavior separately from protocol success.
 
-### Reference host check for beta.4
+### Local checks for beta.6
 
-On December 14, 2026 the [MCP Apps basic-host v2.0.4](https://github.com/modelcontextprotocol/ext-apps/tree/v2.0.4/examples/basic-host) rendered the packed starter in Chromium. The test used the host's tool form and an isolated account. Playwright forwarded the loopback MCP requests to the production build with a synthetic bearer credential. The host and sandbox listened on loopback.
+On December 14, 2026, the [MCP Apps basic-host v2.0.4](https://github.com/modelcontextprotocol/ext-apps/tree/v2.0.4/examples/basic-host) rendered the packaged app in Chromium. The test used separate loopback ports and Playwright attached a synthetic credential to local MCP requests. Six tools were available to the model. The app-only picker control worked inside the sandbox. The host received the task reference in a text update. A separate client resumed it and moved rice to 13:00. Noodles stayed at 11:30. Refresh, reopen and replay returned the expected result.
 
-Selecting rice produced a text context update with the task ID and revision. The host reopened that ID, submitted a move and read the result again. Rice showed 13:00 and noodles stayed at 11:30. The React cart reopened at £17.10 after adding a portion in the view and a drink through the host. This covers tool calls, rendering and context delivery. A live assistant choosing the correct task and an outside team extending its own deployment remain separate checks.
+A separate [model test](agent-test.md) exercises the structured context path with actual inference. A local upgrade check created a draft cart, a pickup choice and a reschedule receipt in the beta.5 Node starter. The beta.6 Rust server read the same SQLite file and recovered those receipts, including after a newer edit.
 
 ## Release decision
 
-A maintainer reviews the exact PR revision. CI on the merged revision verifies the archives and checks for an independent approval of that PR head before publishing a prerelease. A passing PR build produces test artifacts. Publication requires the protected release job.
+An independent maintainer reviews the exact PR revision. CI on the merged revision verifies the archives and checks the approval of that PR head before publishing an opt-in prerelease. A passing PR build creates test artifacts only.
 
-For the public beta trial, an outside team installs the starter, deploys a first workflow, then adds a second authenticated workflow in its own app. Record the changes, time to a passing test and any required framework edits. Verify a supported AI host before claiming stable support.
+For the public beta trial, an outside team must deploy its first workflow and then add a second authenticated workflow entirely in app code. Record time to a passing test and any framework edits. Verify a supported AI host before claiming stable support.

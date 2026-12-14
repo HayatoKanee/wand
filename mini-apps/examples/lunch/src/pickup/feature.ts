@@ -25,12 +25,13 @@ export function pickupFeature(
     summarize: describePickups,
     open: {
       description:
-        "Start with no selection, or pass taskId to resume one pickup task. Read that task before editing. If the intended task or reservation is unclear, ask which one.",
+        "Show the reservation picker so the person can choose. Pass taskId to reopen a specific picker. Omit it only to start a new task.",
       permission: "pickup:read",
       run: (actor, { taskId }) => run(() => store.read(actor.id, taskId)),
     },
     actions: {
       [pickupActions.select]: {
+        visibility: "app",
         description:
           "Select your lunch reservation by ID. Use its taskId, current revision and a new operation UUID.",
         permission: "pickup:select",
@@ -38,7 +39,7 @@ export function pickupFeature(
       },
       [pickupActions.reschedule]: {
         description:
-          "Move the selected free lunch pickup to an offered time. Supply the taskId, exact reservation ID, the latest revision and a new operation UUID.",
+          "Move a free pickup to an offered time. Only call after read_pickups returns a non-null selectedId. Use that selectedId as reservationId, the same taskId, the latest revision and a new operation UUID.",
         permission: "pickup:reschedule",
         run: change,
       },

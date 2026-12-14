@@ -1,26 +1,20 @@
-import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import type { Runtime, SqliteDatabase } from "@wand/sdk/runtime";
 import { pickupState } from "./contract.ts";
 import type { PickupEdit, PickupState, ScheduleEdit } from "./contract.ts";
 import { PickupError, type PickupService } from "./service.ts";
 
 export class PickupStore implements PickupService {
-  #db?: DatabaseSync;
-  readonly #path: string;
-  constructor(path: string) {
-    this.#path = path;
+  #db?: SqliteDatabase;
+  readonly #runtime: Pick<Runtime, "openDatabase" | "randomUUID">;
+  constructor(runtime: Pick<Runtime, "openDatabase" | "randomUUID">) {
+    this.#runtime = runtime;
   }
 
   #open() {
     if (this.#db) return this.#db;
-    mkdirSync(dirname(this.#path), { recursive: true, mode: 0o700 });
-    const db = new DatabaseSync(this.#path);
+    const db = this.#runtime.openDatabase();
     try {
-      db.exec(`PRAGMA busy_timeout = 5000;
-        PRAGMA journal_mode = WAL;
-        CREATE TABLE IF NOT EXISTS pickup_history (
+      db.exec(`CREATE TABLE IF NOT EXISTS pickup_history (
           owner TEXT NOT NULL, revision INTEGER NOT NULL, operation TEXT, request TEXT, snapshot TEXT NOT NULL,
           PRIMARY KEY(owner,revision), UNIQUE(owner,operation)
         ) STRICT;
@@ -38,7 +32,7 @@ export class PickupStore implements PickupService {
   read(owner: string, taskId?: string): PickupState {
     const db = this.#open();
     if (taskId === undefined) {
-      taskId = randomUUID();
+      taskId = this.#runtime.randomUUID();
       db.prepare(
         "INSERT INTO pickup_history(owner,revision,snapshot) VALUES (?,0,?) ON CONFLICT(owner,revision) DO NOTHING",
       ).run(
@@ -46,8 +40,16 @@ export class PickupStore implements PickupService {
         JSON.stringify({
           revision: 0,
           reservations: [
-            { id: randomUUID(), label: "Noodle lunch", time: "11:30" },
-            { id: randomUUID(), label: "Rice lunch", time: "12:00" },
+            {
+              id: this.#runtime.randomUUID(),
+              label: "Noodle lunch",
+              time: "11:30",
+            },
+            {
+              id: this.#runtime.randomUUID(),
+              label: "Rice lunch",
+              time: "12:00",
+            },
           ],
         }),
       );

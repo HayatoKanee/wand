@@ -202,6 +202,9 @@ importers:
       typescript-eslint:
         specifier: 8.72.2
         version: 8.72.2(eslint@10.14.0)(typescript@5.9.3)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   examples/lunch:
     dependencies:
@@ -214,9 +217,6 @@ importers:
       '@wand/sdk':
         specifier: workspace:*
         version: link:../../packages/wand
-      next:
-        specifier: 16.4.6
-        version: 16.4.6(@playwright/test@1.65.0)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -236,6 +236,9 @@ importers:
       '@types/react-dom':
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.0)
+      rolldown:
+        specifier: 1.2.18
+        version: 1.2.18
       typescript:
         specifier: 5.9.3
         version: 5.9.3
@@ -264,6 +267,9 @@ importers:
       ajv:
         specifier: 8.20.0
         version: 8.20.0
+      rolldown:
+        specifier: 1.2.18
+        version: 1.2.18
       vite:
         specifier: 8.3.7
         version: 8.3.7(@types/node@24.19.2)

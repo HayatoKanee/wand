@@ -12,7 +12,11 @@ interface ActionResult {
   text: string;
 }
 
+/** Tool discovery in MCP Apps. This hint cannot establish a person's approval. */
+export type Visibility = "model" | "app" | "both";
+
 export interface Action {
+  visibility?: Visibility;
   description: string;
   effect: "read" | "write";
   permission: string;
@@ -30,6 +34,7 @@ export function defineAction<
   effect: Action["effect"];
   permission: string;
   approval?: Action["approval"];
+  visibility?: Visibility;
   input: Input;
   output: Output;
   run(
@@ -44,11 +49,15 @@ export function defineAction<
     run,
     summarize,
     approval = "none",
+    visibility = "both",
     description,
     effect,
     permission,
   } = options;
+  if (!["model", "app", "both"].includes(visibility))
+    throw new Error("Invalid action visibility.");
   return {
+    visibility,
     description,
     effect,
     permission,
@@ -68,7 +77,11 @@ export function defineAction<
       try {
         // A formatter may sort, redact or otherwise mutate its input before it fails.
         // Keep the validated receipt independent of those presentation changes.
-        const text = summarize(structuredClone(data));
+        const copy =
+          typeof structuredClone === "function"
+            ? structuredClone(data)
+            : JSON.parse(JSON.stringify(data));
+        const text = summarize(copy);
         if (!text.trim())
           throw new Error("An action must provide a text result.");
         return { data, text };

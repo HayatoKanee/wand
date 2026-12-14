@@ -9,7 +9,62 @@ on:
 permissions: {}
 
 jobs:
+  cli:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {
+              runner: ubuntu-24.04,
+              platform: linux-x64,
+              target: x86_64-unknown-linux-musl,
+            }
+          - {
+              runner: ubuntu-24.04-arm,
+              platform: linux-arm64,
+              target: aarch64-unknown-linux-musl,
+            }
+          - {
+              runner: macos-15,
+              platform: macos-arm64,
+              target: aarch64-apple-darwin,
+            }
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: mini-apps
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Install the Linux static toolchain
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends musl-tools
+          echo "CC_${CARGO_BUILD_TARGET//-/_}=musl-gcc" >> "$GITHUB_ENV"
+        env:
+          CARGO_BUILD_TARGET: ${{ matrix.target }}
+      - name: Build and run the release binary
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          rustup target add "$TARGET"
+          cargo build --locked --release -p wand --target "$TARGET"
+          cli="target/$TARGET/release/wand"
+          version=$(python3 -c 'import json; print(json.load(open("packages/wand/package.json"))["version"])')
+          test "$("$cli" --version)" = "wand $version"
+          "$cli" --help
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: wand-cli-${{ matrix.platform }}
+          path: mini-apps/target/${{ matrix.target }}/release/wand
+          if-no-files-found: error
+
   verify:
+    needs: cli
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -32,11 +87,20 @@ jobs:
           echo "$RUNNER_TEMP/pnpm" >> "$GITHUB_PATH"
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm lint && pnpm typecheck && pnpm test
-      - run: cargo fmt --manifest-path crates/wand-check/Cargo.toml --check
-      - run: cargo clippy --manifest-path crates/wand-check/Cargo.toml --locked --all-targets -- -D warnings
-      - run: cargo test --manifest-path crates/wand-check/Cargo.toml --locked
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --locked --all-targets -- -D warnings
+      - run: cargo test --workspace --locked
       - run: pnpm audit --audit-level high
-      - run: pnpm beta:pack
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: wand-cli-*
+          path: ${{ runner.temp }}/wand-binaries
+      - name: Pack the SDK, standalone app and native executables
+        run: |
+          WAND_CLI_DIR="$RUNNER_TEMP/wand-binaries" pnpm beta:pack
+          mkdir "$RUNNER_TEMP/wand"
+          tar -xzf .wand/release/wand-linux-x64-*.tgz -C "$RUNNER_TEMP/wand" wand
+          echo "WAND_BINARY=$RUNNER_TEMP/wand/wand" >> "$GITHUB_ENV"
       - id: version
         run: node -e 'console.log("version="+require("./packages/wand/package.json").version)' >> "$GITHUB_OUTPUT"
       - run: pnpm exec playwright install --with-deps chromium
@@ -105,7 +169,7 @@ jobs:
         run: |
           sha256sum --check SHA256SUMS
           tag="mini-apps-v$VERSION"
-          files=("wand-sdk-$VERSION.tgz" "wand-mini-app-starter-$VERSION.tgz" SHA256SUMS)
+          files=("wand-sdk-$VERSION.tgz" "wand-mini-app-starter-$VERSION.tgz" "wand-linux-x64-$VERSION.tgz" "wand-linux-arm64-$VERSION.tgz" "wand-macos-arm64-$VERSION.tgz" SHA256SUMS)
           if release=$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json isDraft,targetCommitish 2>/dev/null); then
             [[ "$(jq -r .isDraft <<< "$release")" == true ]] || exit 0
             [[ "$(jq -r .targetCommitish <<< "$release")" == "$GITHUB_SHA" ]]
@@ -113,5 +177,5 @@ jobs:
             gh release edit "$tag" -R "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
           else
             gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "Wand mini apps $VERSION" --notes "Download and extract the standalone starter, then follow its README. SHA256SUMS covers both archives." "${files[@]}"
+              --title "Wand mini apps $VERSION" --notes "Verify the archives against SHA256SUMS. Extract the Wand executable for your platform and run wand init my-app beside the matching starter. Follow the README in my-app." "${files[@]}"
           fi

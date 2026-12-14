@@ -29,18 +29,26 @@ function summary(cart: CartSnapshot): string {
 }
 
 export function cartFeature(store: CartStore, readView: () => Promise<string>) {
+  const read = defineAction({
+    description:
+      "Read the current lunch cart without opening an editor. Use this for questions about totals or budget.",
+    visibility: "model",
+    effect: "read",
+    permission: "cart:read",
+    input: z.strictObject({}),
+    output: cartSnapshotSchema,
+    run: async (actor) => snapshot(await store.read(actor.id)),
+    summarize: summary,
+  });
   return {
     actions: {
-      [cartActions.open]: defineAction({
+      [cartActions.read]: read,
+      [cartActions.open]: {
+        ...read,
+        visibility: "both",
         description:
-          "Open or resume your saved lunch cart and read its latest total and revision.",
-        effect: "read",
-        permission: "cart:read",
-        input: z.strictObject({}),
-        output: cartSnapshotSchema,
-        run: async (actor) => snapshot(await store.read(actor.id)),
-        summarize: summary,
-      }),
+          "Open the saved lunch cart when the person wants to review or change items in the editor.",
+      },
       [cartActions.edit]: defineAction({
         description:
           "Set portions and drink on your draft. Read the latest cart first, then use its revision and a unique UUID for the edit.",
@@ -67,9 +75,9 @@ export function cartFeature(store: CartStore, readView: () => Promise<string>) {
       lunch: {
         title: "Review or edit your lunch",
         launch: cartActions.open,
-        resume: cartActions.open,
+        resume: cartActions.read,
         view: "cart",
-        actions: [cartActions.open, cartActions.edit],
+        actions: [cartActions.open, cartActions.read, cartActions.edit],
       },
     },
   } as const;

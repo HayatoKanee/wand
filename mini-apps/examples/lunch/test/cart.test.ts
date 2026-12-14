@@ -1,3 +1,4 @@
+import { nodeRuntime } from "../src/server/node.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -11,8 +12,8 @@ import { totalPence } from "../src/cart/domain.ts";
 test("a saved draft survives reopening and retries apply at most once", (t) => {
   const directory = mkdtempSync(join(tmpdir(), "wand-cart-"));
   const path = join(directory, "draft.sqlite");
-  const original = new SqliteCartStore(path);
-  const reopened = new SqliteCartStore(path);
+  const original = new SqliteCartStore(nodeRuntime(path).openDatabase);
+  const reopened = new SqliteCartStore(nodeRuntime(path).openDatabase);
   t.after(() => {
     original.close();
     reopened.close();
@@ -97,7 +98,7 @@ test("a pre-beta cart recovers old receipts and records new ones", (t) => {
       JSON.stringify([e.revision, e.portions, e.drink]),
     );
   legacy.close();
-  const store = new SqliteCartStore(path);
+  const store = new SqliteCartStore(nodeRuntime(path).openDatabase);
   t.after(() => {
     store.close();
     rmSync(directory, { recursive: true, force: true });

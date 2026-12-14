@@ -1,54 +1,82 @@
-# Wand mini-app starter
+# Build an MCP App with Wand
 
-This starter is a Next.js product server with a draft lunch cart and pickup reservations. The person and the assistant share the same account and saved state. The beta archive includes the exact Wand SDK tarball and a standalone dependency lockfile.
+This TypeScript app has two features. Ask the assistant how much lunch costs, or open the cart and change it yourself. Pick a reservation in a second view, then ask the assistant to move **that one**. The service saves both the choice and the result.
 
-## Run locally
+## Install the starter
 
-Use Node 26 LTS (pinned in `.node-version`) and [pnpm 12.8.1](https://pnpm.io/installation). Node 24 is also supported. The starter needs no Rust toolchain. In the extracted `wand-mini-app` directory, run
+Use the matching Wand CLI and starter archive from the same build. Verify the SHA-256 entries against the trusted release checksums. The example below uses Apple silicon. On Linux choose `linux-arm64` or `linux-x64`. If you already ran `wand init`, start in the new app directory.
+
+```sh
+mkdir wand-bin
+tar -xzf wand-macos-arm64-0.1.0-beta.6.tgz -C wand-bin
+export PATH="$PWD/wand-bin:$PATH"
+wand init my-app --starter wand-mini-app-starter-0.1.0-beta.6.tgz
+cd my-app
+```
+
+Use Node 26 LTS (pinned in `.node-version`) or Node 24 and [pnpm 12.8.1](https://pnpm.io/installation) to develop and build. The starter includes the matching SDK, a lockfile and a coding agent skill at `.agents/skills/wand-app/SKILL.md`. A prebuilt CLI needs no Rust toolchain.
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm verify
+wand inspect
 ```
 
-`pnpm verify` type-checks the app, runs the service tests, builds both views and calls the MCP handler. It uses a temporary account and an in-memory database. A successful run reports five tools and two entries, then confirms selection, rescheduling, retry, text fallback and resume.
+`pnpm verify` tests the services, checks types, bundles the app and starts a temporary Rust server. It verifies seven MCP tools and two entries, including a rejected edit before selection, a successful change, a replay and a fresh read. The account and database are temporary. `wand inspect --profile` prints only the generated profile.
 
-To connect a host, create a local account and start the server.
+## Connect an assistant
 
 ```sh
 pnpm setup
-pnpm dev
+wand dev
 ```
 
-The server exposes two routes. Read the generated manifest with `curl -fsS http://127.0.0.1:3000/api/profile`. Connect an MCP client to `http://127.0.0.1:3000/api/mcp` with the bearer token in `.env.local`. Keep this test credential private. A text client can list and call the tools. A host with MCP Apps support can also request the launch tool's HTML resource and render it in its sandbox.
+`pnpm setup` creates a local account in `.wand/identities.json` with owner-only access. Configure your host's private bearer credential with the account's token. Keep the token out of prompts, logs and source control. `wand dev` builds once and listens on loopback. Restart it after edits.
 
-Run `pnpm build:widget` after editing a view. Run `pnpm build` for a production build.
+| Host setting       | Value                               |
+| ------------------ | ----------------------------------- |
+| MCP transport      | Streamable HTTP                     |
+| Server URL         | `http://127.0.0.1:3000/api/mcp`     |
+| Public app profile | `http://127.0.0.1:3000/api/profile` |
 
-## Hand off a task
+Use a host that can reach the server from its backend. The host retrieves HTML over MCP and renders it in a sandbox. A remote host cannot reach your machine's loopback address. The starter has no separate browser homepage.
 
-Call `open_pickups({})` once to start. Keep the returned `taskId` with this conversation. When the person asks to move “this one,” call `open_pickups({ taskId })` to read its current `selectedId` and `revision`. Send those as `reservationId` and `revision` to `reschedule_pickup`, along with the same `taskId`, the requested `time` and a new UUID v4 `operationId`. If the reference or selection is ambiguous, ask the person to choose.
+## Try the handoff
 
-Existing starter users should upgrade the view and server together. Version 0.2.0 of the lunch app adds `taskId` to pickup results and requires it on both writes. SQLite keeps reservation IDs, times, revisions and the cart. Open a new task and select a reservation again. Earlier pickup requests lack the task reference and cannot be replayed against this API.
+1. Ask “How much is my lunch?” The assistant can use `read_cart` to answer **£8.80**. Ask to edit it yourself and the host can display `open_cart`.
+2. Ask to choose a pickup. `open_pickups({})` starts a new task. Pick **Rice lunch**. The view saves this choice through `select_pickup` and offers the task reference to the host.
+3. Say “Move that one to 1 pm.” The assistant calls `read_pickups({ taskId })`. When `selectedId` is missing, it should ask you to choose. Otherwise `reschedule_pickup` takes the same task ID, the saved selection as `reservationId`, current revision, requested time and a fresh UUID v4 `operationId`.
+4. Reopen with `open_pickups({ taskId })`. Rice should show 13:00 and Noodle should still show 11:30. Use **Refresh** if your host doesn't forward the assistant's result to the open view.
 
-## Extend an app
+If a reply is lost, retry the same request with the original operation ID. The service returns its original receipt even after later edits. Read again for current state. A task ID identifies the selection within one conversation. The server still checks the authenticated account on each call.
 
-Build a feature from actions, views and entries. Register it once in [the app definition](src/server/app.ts) alongside the existing features. Each entry can reference actions and views in its own feature. Names in each category must be unique across the app.
+## Add your own feature
 
-For a versioned choice, follow [the shared task](src/pickup/task.ts), [server bindings](src/pickup/feature.ts) and [DOM entry](widget/pickups/main.ts). The cart shows how to use a custom [React view](widget/main.tsx). Keep service code out of the shared task.
+Start at [src/server/app.ts](src/server/app.ts). Bind a service to actions and register the feature once. Use `instructions` to explain when an answer, a view or a question is useful. Pick `visibility: "model"` for an assistant tool, `"app"` for a view control or `"both"` for a shared action. The host uses these hints for discovery. Your service enforces permissions.
 
-Add a view at `widget/<name>/index.html` with a module script pointing to its entry file. `pnpm build:widget` discovers each immediate view directory and produces `.wand/<name>/index.html` for the corresponding `readHtml` callback. The starter's `widget/index.html` builds to `.wand/widget/index.html`.
+For a choice, follow the [shared task](src/pickup/task.ts), [server bindings](src/pickup/feature.ts) and [DOM entry](widget/pickups/main.ts). The cart uses [React](widget/main.tsx). Each `widget/<name>/index.html` becomes an asset available to `runtime.readView(name)`. The root `widget/index.html` uses the key `widget`. Keep server modules and credentials out of the view.
 
-If a reply is lost, repeat the pickup choice or use **Retry edit** in the cart. The view resends the same operation ID and input. The server returns the original result, including after later changes. Use `open_cart({})` or `open_pickups({ taskId })` to get the current state. The starter upgrades existing SQLite cart databases in place and can recover receipts for earlier edits. The standalone `AGENTS.md` gives coding agents the setup and verification commands.
+The Rust server executes a bundled TypeScript app with SQLite, UUIDs and bundled views. Keep the app factory deterministic. Use the database inside action handlers. The portable bundle cannot import Node modules or call an external API directly. `src/server/node.ts` supplies the test adapter for running services in Node.
 
-## Deploy the product server
-
-The Docker build copies a pinned native pnpm executable into the build stage. It enables [Next.js standalone output](https://nextjs.org/docs/app/api-reference/config/next-config-js/output) with `WAND_STANDALONE=1`. The runtime image runs as the `node` user and includes the server, its traced dependencies, static assets and built views. Mount a volume writable by that user at `/data`.
-
-Build the container from the unpacked release. Give the server a persistent SQLite volume and set `WAND_LUNCH_IDENTITIES` in the deployment's secret store to an array of objects with `id`, a random 32-byte base64url `token`, and the permissions your account needs. The local setup shows the format. The server reads this configuration at startup. The team can replace the example authenticator in `app/api/mcp/route.ts` with its identity provider.
+## Run a compiled app
 
 ```sh
-docker build -t wand-mini-app .
-docker run --rm -p 127.0.0.1:3000:3000 --mount source=wand-state,target=/data --env WAND_LUNCH_IDENTITIES wand-mini-app
+wand build
+wand serve .wand/app.wand --identities-file .wand/identities.json
 ```
 
-Route your HTTPS endpoint to port 3000 and connect a compatible MCP Apps host to `https://YOUR-HOST/api/mcp` with the caller's bearer credential. `/api/profile` serves the manifest. The starter accepts server-to-server calls without an Origin header. If a browser host needs direct access, configure its exact trusted origin in the MCP adapter and handle CORS at the HTTP boundary. The SQLite example requires a single persistent disk shared by the serving process across restarts.
+Only the native executable, the trusted bundle, configured identities and a writable database path are needed at runtime. The default is `.wand/app.sqlite`. Set `--db` or `WAND_DB` to use another path. Use one serving process with persistent storage.
+
+For a container build, extract the **Linux** executable for the target architecture into `vendor/`. The example uses an arm64 Docker host. Set `WAND_IDENTITIES` through your secret store before starting the container. Its JSON array has the same shape as the local identities file. Assign separate, randomly generated 32-byte base64url credentials and only the permissions each actor needs.
+
+```sh
+tar -xzf ../wand-linux-arm64-0.1.0-beta.6.tgz -C vendor wand
+docker build -t wand-mini-app .
+docker run --rm -p 127.0.0.1:3000:3000 --mount source=wand-state,target=/data --env WAND_IDENTITIES wand-mini-app
+```
+
+The final image runs the Rust server as user 10001. Mount writable storage at `/data`. The server rejects MCP requests with an Origin header. For an HTTPS reverse proxy, pass `--allow-host your-host.example` after the image name if the proxy preserves the public Host header. Use a trusted identity layer with expiry, revocation and audience checks for external accounts. The example credentials are for development and controlled trials.
+
+## Upgrade from beta.5
+
+Keep your old installation and back up the database. Build the new starter in a fresh directory, then port your services and views. Replace the previous Next.js route with the default app factory for a native deployment, or keep the Node SDK adapter for Node-dependent code. Replace the previous `WAND_LUNCH_IDENTITIES` configuration with `WAND_IDENTITIES` or an identities file. The native server does not read `.env.local`. Stop the old writer before reusing an existing SQLite database and pass its actual path with `--db`. The Docker volume path remains `/data/lunch.sqlite`. Rebuild the view and server together. Version 0.3.0 adds `read_cart` and `read_pickups`. Existing task IDs and receipts from version 0.2.0 keep their format.

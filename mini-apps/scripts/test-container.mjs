@@ -9,14 +9,16 @@ import {
   Client,
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
-import { starterFile as archive, verifyAssets } from "./beta-assets.mjs";
+import {
+  starterFile as archive,
+  cliFile,
+  verifyAssets,
+  version,
+} from "./beta-assets.mjs";
 import { renamePickupView } from "./rename-pickup-view.mjs";
 
 const release = resolve(process.env.WAND_TEST_RELEASE_DIR ?? ".wand/release");
 await verifyAssets(release);
-const nodeVersion = (
-  await readFile(new URL("../.node-version", import.meta.url), "utf8")
-).trim();
 const directory = await mkdtemp(join(tmpdir(), "wand-docker-"));
 const name = "wand-test-" + randomUUID();
 const token = randomBytes(32).toString("base64url");
@@ -36,7 +38,7 @@ const identities = [
 const docker = (...args) =>
   execFileSync("docker", args, {
     encoding: "utf8",
-    env: { ...process.env, WAND_LUNCH_IDENTITIES: JSON.stringify(identities) },
+    env: { ...process.env, WAND_IDENTITIES: JSON.stringify(identities) },
   }).trim();
 async function waitForProfile(origin) {
   let last;
@@ -123,25 +125,20 @@ function deploy(tag) {
   images.push(image);
   assert.equal(
     docker("image", "inspect", "--format", "{{.Config.User}}", image),
-    "node",
+    "10001:10001",
   );
-  docker(
-    "run",
-    "--rm",
-    "--network",
-    "none",
-    image,
-    "node",
-    "-e",
-    `
-    const fs = require("node:fs");
-    require("node:assert/strict").equal(process.versions.node, process.argv[1]);
-    for (const path of ["test", "vendor", ".env.local", "/opt/pnpm", "node_modules/typescript", "node_modules/vite"]) {
-      if (fs.existsSync(path)) throw new Error("Unexpected build file in runtime image: " + path);
-    }
-    if (!fs.existsSync("server.js")) throw new Error("Missing production server.");
-  `,
-    nodeVersion,
+  assert.equal(
+    docker(
+      "run",
+      "--rm",
+      "--network",
+      "none",
+      "--entrypoint",
+      "/wand",
+      image,
+      "--version",
+    ),
+    `wand ${version}`,
   );
   docker(
     "run",
@@ -151,12 +148,28 @@ function deploy(tag) {
     "-p",
     "127.0.0.1::3000",
     "--env",
-    "WAND_LUNCH_IDENTITIES",
+    "WAND_IDENTITIES",
     "--mount",
     `source=${name},target=/data`,
     image,
   );
   container = true;
+  const paths = execFileSync("tar", ["-tf", "-"], {
+    input: execFileSync("docker", ["export", name], {
+      maxBuffer: 32 * 1024 * 1024,
+    }),
+    encoding: "utf8",
+  })
+    .split("\n")
+    .map((p) => p.replace(/^\.\//, ""));
+  assert.ok(paths.includes("wand") && paths.includes("app.wand"));
+  assert.ok(
+    !paths.some((p) =>
+      /(^|\/)(?:node|node_modules|pnpm|vendor|src|test|\.env.*|sh|bash)(?:$|\/)/.test(
+        p,
+      ),
+    ),
+  );
 }
 try {
   execFileSync("tar", [
@@ -165,6 +178,16 @@ try {
     "-C",
     directory,
     "--strip-components=1",
+  ]);
+  const arch = docker("version", "--format", "{{.Server.Arch}}");
+  const platform = { amd64: "linux-x64", arm64: "linux-arm64" }[arch];
+  if (!platform) throw Error(`Unsupported Docker architecture ${arch}`);
+  execFileSync("tar", [
+    "-xzf",
+    join(release, cliFile(platform)),
+    "-C",
+    join(directory, "vendor"),
+    "wand",
   ]);
   docker("volume", "create", name);
   volume = true;
@@ -190,6 +213,7 @@ try {
     const { tools } = await cart.listTools();
     assert.deepEqual(tools.map((t) => t.name).sort(), [
       "open_cart",
+      "read_cart",
       "update_cart",
     ]);
     const original = await call(cart, "open_cart");

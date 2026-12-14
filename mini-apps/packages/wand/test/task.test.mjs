@@ -223,3 +223,86 @@ test("task state, edits and resume agree on UUID v4", () => {
     );
   }
 });
+
+test("the handoff reads a specific task without launching a second view", async () => {
+  const handoff = {
+    name: "read_delivery",
+    description: "Read the saved slot.",
+  };
+  const scoped = defineTask({
+    ...task,
+    handoff,
+    state: task.state.extend({ taskId: z.uuidv4() }),
+    actions: { book: task.actions.book.extend({ taskId: z.uuidv4() }) },
+  });
+  assert.throws(() => defineTask({ ...task, handoff }), /requires a taskId/);
+  for (const name of ["open", "book"])
+    assert.throws(
+      () => defineTask({ ...scoped, handoff: { ...handoff, name } }),
+      /distinct/,
+    );
+  const saved = { ...first, taskId: crypto.randomUUID() };
+  const actor = { id: "customer", permissions: ["read"] };
+  const reads = [];
+  const feature = bindTask(scoped, {
+    title: "Delivery",
+    readHtml: () => "<main>Delivery</main>",
+    open: {
+      description: "Open delivery",
+      permission: "read",
+      run: (who, args) => {
+        reads.push({ who, args });
+        return saved;
+      },
+    },
+    summarize: ({ slot }) => slot,
+    actions: {
+      book: {
+        description: "Choose a slot",
+        permission: "write",
+        visibility: "app",
+        run: () => saved,
+      },
+    },
+  });
+  const app = defineApp({
+    id: "example.delivery",
+    title: "Delivery",
+    version: "1.0.0",
+    instructions: "  Confirm the slot.  ",
+    features: [feature],
+  });
+  assert.equal(app.instructions, "Confirm the slot.");
+  assert.equal(app.profile.entries.delivery.state.resume, "read_delivery");
+  assert.equal(app.profile.entries.delivery.launch, "open");
+  assert.equal(app.actions.book.visibility, "app");
+  const resume = app.actions.read_delivery;
+  assert.equal(resume.visibility, "model");
+  assert.equal(resume.effect, "read");
+  assert.equal(resume.permission, app.actions.open.permission);
+  await assert.rejects(resume.invoke(actor, {}), /input/);
+  await assert.rejects(
+    resume.invoke({ ...actor, permissions: [] }, { taskId: saved.taskId }),
+    /authorized/,
+  );
+  assert.deepEqual(reads, []);
+  const args = { taskId: saved.taskId };
+  assert.deepEqual((await resume.invoke(actor, args)).data, saved);
+  assert.deepEqual(reads, [{ who: actor, args }]);
+  await assert.rejects(
+    resume.invoke(actor, { taskId: crypto.randomUUID() }),
+    /different task/,
+  );
+  assert.throws(
+    () =>
+      defineApp({
+        ...app.profile,
+        ...feature,
+        actions: {
+          ...feature.actions,
+          read_delivery: { ...resume, visibility: "app" },
+        },
+      }),
+    /discover/,
+  );
+});

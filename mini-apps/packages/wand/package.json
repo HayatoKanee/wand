@@ -1,10 +1,11 @@
 {
   "name": "@wand/sdk",
-  "version": "0.1.0-beta.5",
+  "version": "0.1.0-beta.6",
   "private": true,
   "type": "module",
   "bin": {
-    "wand-build-views": "./bin/build-views.mjs"
+    "wand-build-views": "./bin/build-views.mjs",
+    "wand-build": "./bin/build-app.mjs"
   },
   "files": [
     "bin",
@@ -34,7 +35,11 @@
       "types": "./dist/bearer.d.ts",
       "import": "./dist/bearer.js"
     },
-    "./profile.schema.json": "./profile.schema.json"
+    "./profile.schema.json": "./profile.schema.json",
+    "./runtime": {
+      "types": "./dist/runtime.d.ts",
+      "import": "./dist/runtime.js"
+    }
   },
   "scripts": {
     "build": "node scripts/clean.mjs && tsc -p tsconfig.json",
@@ -49,19 +54,24 @@
   },
   "devDependencies": {
     "ajv": "8.20.0",
+    "rolldown": "1.2.18",
     "vite": "8.3.7",
     "vite-plugin-singlefile": "2.3.4"
   },
   "license": "MIT",
   "peerDependencies": {
     "vite": "^8.3.7",
-    "vite-plugin-singlefile": "^2.3.4"
+    "vite-plugin-singlefile": "^2.3.4",
+    "rolldown": "^1.2.18"
   },
   "peerDependenciesMeta": {
     "vite": {
       "optional": true
     },
     "vite-plugin-singlefile": {
+      "optional": true
+    },
+    "rolldown": {
       "optional": true
     }
   }

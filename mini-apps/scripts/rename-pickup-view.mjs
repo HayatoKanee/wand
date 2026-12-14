@@ -6,8 +6,8 @@ export async function renamePickupView(app) {
   const registration = join(app, "src/server/app.ts");
   const source = await readFile(registration, "utf8");
   const updated = source.replace(
-    '".wand/pickups/index.html"',
-    '".wand/collection-desk/index.html"',
+    'runtime.readView("pickups")',
+    'runtime.readView("collection-desk")',
   );
   assert.notEqual(
     updated,

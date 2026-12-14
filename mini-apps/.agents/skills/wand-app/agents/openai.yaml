@@ -1,0 +1,4 @@
+interface:
+  display_name: "Wand App Development"
+  short_description: "Build and test TypeScript apps for Wand"
+  default_prompt: "Use $wand-app to add a task to this Wand app and verify the human and assistant can resume it."

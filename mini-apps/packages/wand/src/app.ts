@@ -9,12 +9,19 @@ interface View {
 }
 
 export interface WandApp {
+  /** Guidance for the assistant delivered at MCP initialization. */
+  readonly instructions?: string;
   readonly profile: MiniAppProfile;
   readonly actions: Readonly<Record<string, Action>>;
   readonly views: Readonly<Record<string, View>>;
 }
 
-type Identity = { id: string; title: string; version: string };
+type Identity = {
+  id: string;
+  title: string;
+  version: string;
+  instructions?: string;
+};
 
 interface Feature<
   Actions extends Record<string, Action> = Record<string, Action>,
@@ -105,6 +112,13 @@ export function defineApp<
     ),
 ): WandApp {
   const { id, title, version } = definition;
+  const instructions = z
+    .string()
+    .trim()
+    .min(1)
+    .max(4096)
+    .optional()
+    .parse(definition.instructions);
   const { actions, views, entries } = compose(definition);
   const profile = validateProfile({
     profileVersion: "0.1",
@@ -139,5 +153,11 @@ export function defineApp<
       ]),
     ),
   });
-  return { profile, actions, views };
+  for (const entry of Object.values(profile.entries)) {
+    for (const name of [entry.launch, entry.state.resume]) {
+      if (actions[name]?.visibility === "app")
+        throw new Error(`The assistant must be able to discover "${name}".`);
+    }
+  }
+  return { profile, actions, views, instructions };
 }

@@ -2,26 +2,26 @@
 FROM scratch AS pnpm
 COPY --from=ghcr.io/pnpm/pnpm:12.8.1@sha256:44cfd11d75b901dc7a83a16812d9134e4bf9d82f6b0eb28af6d666ebbf0fb4fb /opt/pnpm/ /
 
-FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS node-base
-FROM node-base AS build
+FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS build
 WORKDIR /app
 COPY --from=pnpm / /opt/pnpm/
 ENV PATH="/opt/pnpm:${PATH}"
 COPY package.json pnpm-lock.yaml ./
-COPY vendor ./vendor
+COPY vendor/*.tgz ./vendor/
 RUN pnpm install --frozen-lockfile --ignore-scripts
-COPY . .
-ENV NEXT_TELEMETRY_DISABLED=1 WAND_STANDALONE=1
-RUN pnpm build
+COPY tsconfig.json ./
+COPY src ./src
+COPY widget ./widget
+COPY test ./test
+RUN pnpm build:app && mkdir -p /data
+COPY --chmod=0555 vendor/wand /wand
+RUN /wand inspect --profile >/dev/null
 
-FROM node-base AS runtime
-WORKDIR /app
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 WAND_LUNCH_DB=/data/lunch.sqlite
-ENV HOSTNAME=0.0.0.0 PORT=3000
-COPY --from=build /app/.next/standalone ./
-COPY --from=build /app/.next/static ./.next/static
-COPY --from=build /app/.wand ./.wand
-RUN mkdir -p /data && chown node:node /data
-USER node
+FROM scratch AS runtime
+COPY --from=build /wand /wand
+COPY --from=build --chown=10001:10001 /app/.wand/app.wand /app.wand
+COPY --from=build --chown=10001:10001 /data /data
+USER 10001:10001
+ENV WAND_DB=/data/lunch.sqlite
 EXPOSE 3000
-CMD ["node", "server.js"]
+ENTRYPOINT ["/wand", "serve", "/app.wand", "--host", "0.0.0.0"]

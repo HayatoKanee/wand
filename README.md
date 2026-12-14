@@ -1,6 +1,6 @@
 # Wand
 
-Wand is a TypeScript framework for MCP Apps. Define a task, bind its actions to your services and let a person and an assistant work on the same saved state. Each app exports an open profile, typed MCP tools and view resources.
+**Ship your app as part of the agent.** Wand is a framework for building MCP Apps in TypeScript. A person can choose in a view and ask the assistant to continue with that choice. The Rust runtime serves the tools and views. Your product service authorizes the change and saves the result.
 
 [Build with Wand](mini-apps/README.md) · [Define a task](mini-apps/docs/tasks.md) · [Open profile](mini-apps/docs/mini-app-profile.md) · [Contribute](mini-apps/README.md#join-the-project) · [MIT license](LICENSE)
 

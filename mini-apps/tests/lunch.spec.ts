@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { Client } from "@modelcontextprotocol/client";
 import { connect, createHost } from "./host.ts";
+import { taskContext } from "../packages/wand/dist/task.js";
 import { cartSnapshotSchema } from "../examples/lunch/src/cart/contract.ts";
 import { pickupState } from "../examples/lunch/src/pickup/contract.ts";
 
@@ -53,7 +54,7 @@ test("a pickup retry recovers the original selection after a lost reply", async 
     await host.frame.getByText("Task reference").click();
     const taskId = await host.frame.locator("details code").innerText();
     const result = await client.callTool({
-      name: "open_pickups",
+      name: "read_pickups",
       arguments: { taskId },
     });
     const saved = pickupState.parse(result.structuredContent);
@@ -120,7 +121,7 @@ test("the second authenticated workflow selects one pickup in its view and resum
     await expect(rice).toHaveAttribute("aria-pressed", "true");
     const read = async (c: Client, taskId?: string) => {
       const response = await c.callTool({
-        name: "open_pickups",
+        name: taskId ? "read_pickups" : "open_pickups",
         arguments: taskId ? { taskId } : {},
       });
       const state = pickupState.parse(response.structuredContent);
@@ -130,17 +131,17 @@ test("the second authenticated workflow selects one pickup in its view and resum
       });
       return state;
     };
-    await frame.getByText("Task reference").click();
-    const taskId = await frame.locator("details code").innerText();
+    // The assistant receives a task reference through MCP Apps. It cannot scrape the iframe.
+    await expect
+      .poll(host.context)
+      .toMatchObject({ name: "read_pickups", revision: 1 });
+    const hint = taskContext.parse(host.context());
+    const { taskId } = hint.arguments;
     const first = await read(owner, taskId),
       otherFirst = await read(other);
-    await expect.poll(host.context).toEqual({
-      name: "open_pickups",
-      arguments: { taskId },
-      revision: first.revision,
-    });
+    expect(hint.revision).toBe(first.revision);
     expect(
-      (await other.callTool({ name: "open_pickups", arguments: { taskId } }))
+      (await other.callTool({ name: "read_pickups", arguments: { taskId } }))
         .isError,
     ).toBe(true);
     const selected = first.reservations.find((r) => r.id === first.selectedId)!;
@@ -184,8 +185,10 @@ test("the second authenticated workflow selects one pickup in its view and resum
     const noodles = alternate.getByRole("button", { name: "Noodle lunch" });
     await noodles.click();
     await expect(noodles).toHaveAttribute("aria-pressed", "true");
-    await alternate.getByText("Task reference").click();
-    const secondId = await alternate.locator("details code").innerText();
+    await expect
+      .poll(otherHost.context)
+      .toMatchObject({ name: "read_pickups", revision: after.revision + 1 });
+    const secondId = taskContext.parse(otherHost.context()).arguments.taskId;
     expect(secondId).not.toBe(taskId);
     const fresh = await read(owner, secondId);
     expect(fresh.selectedId).toBe(first.reservations[0]!.id);
@@ -269,7 +272,11 @@ test("widget and agent edit the same authorized, resumable draft through MCP App
     await expect(cart.getByText("£8.80", { exact: true })).toBeVisible();
     await cart.getByRole("button", { name: "Add a portion" }).click();
     await expect(cart.getByText("£15.60", { exact: true })).toBeVisible();
-    const draft = await owner.callTool({ name: "open_cart", arguments: {} });
+    const draft = await owner.callTool({ name: "read_cart", arguments: {} });
+    expect(
+      (await owner.callTool({ name: "open_cart", arguments: {} }))
+        .structuredContent,
+    ).toEqual(draft.structuredContent);
     expect(draft.content).toContainEqual({
       type: "text",
       text: expect.stringContaining("£15.60"),
@@ -345,7 +352,8 @@ test("widget and agent edit the same authorized, resumable draft through MCP App
     ).toBe(true);
 
     const manifest = await (await request.get("/api/profile")).json();
-    expect(manifest.entries.lunch.state.resume).toBe("open_cart");
+    expect(manifest.entries.lunch.state.resume).toBe("read_cart");
+    expect(manifest.entries.pickups.state.resume).toBe("read_pickups");
     expect(manifest.entries.lunch.fallback).toBe("text");
     expect(
       (await owner.callTool({ name: "open_cart", arguments: {} })).content,
@@ -366,4 +374,48 @@ test("widget and agent edit the same authorized, resumable draft through MCP App
 test("the starter only serves its API routes", async ({ request }) => {
   for (const path of ["/", "/preview", "/sandbox"])
     expect((await request.get(path)).status(), path).toBe(404);
+});
+
+test("the host can offer a text answer, an editor and an app-only choice", async ({
+  baseURL,
+  request,
+}) => {
+  const endpoint = new URL("/api/mcp", baseURL);
+  expect((await request.post(endpoint.toString(), { data: {} })).status()).toBe(
+    401,
+  );
+  expect(
+    (
+      await request.post(endpoint.toString(), {
+        headers: { Origin: "https://untrusted.invalid" },
+        data: {},
+      })
+    ).status(),
+  ).toBe(403);
+  const owner = await connect(endpoint, ownerToken, true);
+  try {
+    const { tools } = await owner.listTools();
+    const ui = (name: string) =>
+      tools.find((tool) => tool.name === name)?._meta?.ui;
+    expect(ui("read_cart")).toEqual({ visibility: ["model"] });
+    expect(ui("open_cart")).toMatchObject({
+      resourceUri: "ui://example.lunch/cart.html",
+    });
+    expect(owner.getInstructions()).toContain("read_pickups");
+    expect(ui("read_pickups")).toEqual({ visibility: ["model"] });
+    expect(ui("select_pickup")).toEqual({ visibility: ["app"] });
+    expect(ui("reschedule_pickup")).toBeUndefined();
+    const missingReference = await owner.callTool({
+      name: "read_pickups",
+      arguments: {},
+    });
+    expect(missingReference.isError).toBe(true);
+    const invalid = await owner.callTool({
+      name: "read_cart",
+      arguments: { id: "someone-else", approved: true },
+    });
+    expect(invalid.isError).toBe(true);
+  } finally {
+    await owner.close();
+  }
 });

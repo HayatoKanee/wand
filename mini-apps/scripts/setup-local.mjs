@@ -1,9 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 
-const relativeFile =
-  process.argv[2] === "standalone" ? ".env.local" : "examples/lunch/.env.local";
+const base = process.argv[2] === "standalone" ? "" : "examples/lunch/";
+const relativeFile = base + ".wand/identities.json";
 const envFile = new URL("../" + relativeFile, import.meta.url);
+await mkdir(new URL(".", envFile), { recursive: true, mode: 0o700 });
 const identities = [
   {
     id: "developer",
@@ -19,14 +20,10 @@ const identities = [
 ];
 
 try {
-  await writeFile(
-    envFile,
-    `WAND_LUNCH_IDENTITIES='${JSON.stringify(identities)}'\n`,
-    {
-      flag: "wx",
-      mode: 0o600,
-    },
-  );
+  await writeFile(envFile, JSON.stringify(identities) + "\n", {
+    flag: "wx",
+    mode: 0o600,
+  });
   console.log(
     `Created ${relativeFile}. Configure your MCP client with the local bearer token.`,
   );

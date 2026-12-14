@@ -3,6 +3,7 @@ import { taskEditFields, taskFields } from "@wand/sdk/task";
 
 export const pickupActions = {
   open: "open_pickups",
+  read: "read_pickups",
   select: "select_pickup",
   reschedule: "reschedule_pickup",
 } as const;
@@ -31,6 +32,11 @@ export type ScheduleEdit = z.infer<typeof scheduleEdit>;
 
 export function describePickups(state: PickupState) {
   return [
+    ...(state.selectedId === null
+      ? [
+          "No reservation selected. Ask the person to choose one before changing the time.",
+        ]
+      : []),
     ...state.reservations.map(
       (r) =>
         `${r.label}: ${r.time}${r.id === state.selectedId ? " (selected)" : ""}`,

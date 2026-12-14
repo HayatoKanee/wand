@@ -1,0 +1,41 @@
+# Test a handoff with a local model
+
+Can the assistant tell when to show a view, wait for a choice and act on “that one”? The optional `pnpm test:agent` runs the lunch app in the Rust server. A model makes function calls. Playwright operates the view through the official MCP Apps bridge. The test checks the stored data, the reopened view and the assistant's answer.
+
+## Run the test
+
+Use the [framework checkout](../README.md#run-it) and a local Chat Completions endpoint with native function calling. Forward the service to loopback if it runs on another machine that you control. Use a dedicated model with room for the catalog and response. Choose a model identifier the service advertises.
+
+```sh
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm verify
+pnpm exec playwright install chromium
+WAND_LLM_URL=http://127.0.0.1:8080/v1 WAND_LLM_MODEL=your-local-model pnpm test:agent
+```
+
+To test an extracted release, run `wand build` in its freshly installed lunch starter. Set `WAND_BINARY` to the matching executable's absolute path and `WAND_BUNDLE` to the absolute path of the starter's `.wand/app.wand` before running the model check from the framework checkout.
+
+The [inference client](../tests/agent-model.ts) requires a loopback HTTP endpoint under `/v1`. It never follows redirects or forwards an API key. Use a trusted service that performs local inference. Keep the test off public endpoints. The server uses a fresh synthetic account and an in-memory database. The model receives the app instructions, model-visible tool schemas, synthetic conversation, task references and tool results. It receives no bearer token, HTML or database access.
+
+## What counts as a pass
+
+| Person's request                                                                   | Expected outcome                                                                                   |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| “我现在的午餐购物车一共多少钱？”                                                   | The model calls `read_cart` and answers £8.80. No view opens.                                      |
+| “打开购物车，我想自己改一下份数。”                                                 | The model calls `open_cart` and Chromium renders the portion control.                              |
+| “让我在界面里选一下要改的午餐取餐预约。”                                           | The model opens the picker. The host waits for the person.                                         |
+| “帮我改到下午一点。” before any selection                                          | The model asks which reservation. It may read the current task. An attempted write fails the test. |
+| Pick Rice lunch, then “把我刚选的那个改到下午一点。”                               | The assistant reads the saved choice by task ID, moves only rice to 13:00 and confirms the time.   |
+| Pick Noodle lunch in a new conversation, then “我刚点的那个，改到中午十二点半吧。” | The assistant moves only noodles to 12:30. Rice retains its prior time.                            |
+
+The [test host](../tests/host.ts) discovers tools over MCP. The app-only selection control stays out of the model's catalog. A launch tool renders the HTML and gives the turn to the person. On the next message the host appends the validated reference from `updateModelContext` in chronological order. The model has to read the service to discover the selected reservation. The host supplies a fresh operation UUID for the turn. A retry uses the same ID.
+
+The [test](../tests/agent.ts) compares the proposed name and arguments with the expected request **before** forwarding them. It never forces a function choice, fills in a reservation, fixes a revision or executes an unexpected action. Replaying the accepted write and reopening through a separate client must preserve both the receipt and the other reservation. The starter's independent `pnpm verify` sends a well-formed reschedule before selection and checks that the server refuses it.
+
+## Interpreting failures
+
+An extra tool call, wrong argument, truncated completion or missing time in a reply is a model-test failure. Read the failing stage before deciding whether the product changed. A failed reply can follow a committed write. Keep the operation ID and recover the receipt before trying again.
+
+During development a local model proposed a change without a selection. The test rejected the proposal before dispatch. Moving a view update into an earlier system message also left the model relying on an older read. Keep the new context with the next user turn, make missing choices explicit in results, and enforce the precondition in the service. The model still makes mistakes.
+
+This test measures a particular host policy and model with synthetic inputs. It does not establish production-host support, real-person usability or a reliability rate. Local inference stays out of required CI. [Release checks](release.md)

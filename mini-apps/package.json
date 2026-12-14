@@ -10,15 +10,16 @@
     "beta:lock": "node scripts/pack-beta.mjs --update-lock",
     "beta:pack": "node scripts/pack-beta.mjs",
     "setup": "node scripts/setup-local.mjs",
-    "dev": "pnpm --filter @wand/sdk build && pnpm --filter @wand/lunch dev",
-    "build": "pnpm --filter @wand/sdk build && pnpm --filter @wand/lunch build",
+    "dev": "pnpm --filter @wand/sdk build && cargo build --locked -p wand && PATH=\"$PWD/target/debug:$PATH\" pnpm --filter @wand/lunch dev",
+    "build": "pnpm --filter @wand/sdk build && cargo build --locked -p wand && PATH=\"$PWD/target/debug:$PATH\" pnpm --filter @wand/lunch build",
     "schema": "pnpm --filter @wand/sdk schema",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "pnpm --filter @wand/sdk build && pnpm --filter @wand/lunch typecheck && pnpm --filter @wand/products typecheck && tsc -p tsconfig.tests.json",
     "test": "pnpm --filter @wand/sdk test && pnpm --filter @wand/lunch test && pnpm --filter @wand/products test",
     "test:e2e": "node scripts/verify-package.mjs",
-    "verify": "pnpm --filter @wand/sdk build && pnpm --filter @wand/lunch verify"
+    "test:agent": "node --test tests/agent.ts",
+    "verify": "pnpm --filter @wand/sdk build && cargo build --locked -p wand && PATH=\"$PWD/target/debug:$PATH\" pnpm --filter @wand/lunch verify"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -31,6 +32,7 @@
     "prettier": "3.9.10",
     "tar": "8.1.8",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.72.2"
+    "typescript-eslint": "8.72.2",
+    "zod": "4.6.7"
   }
 }

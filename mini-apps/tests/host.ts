@@ -82,9 +82,8 @@ export async function createHost(
   ) {
     const entry = profile.entries[key];
     assert.ok(entry, `Missing profile entry "${key}"`);
-    const tool = (await client.listTools()).tools.find(
-      (t) => t.name === entry.launch,
-    );
+    const { tools } = await client.listTools();
+    const tool = tools.find((t) => t.name === entry.launch);
     assert.ok(tool);
     const ui = tool._meta?.ui;
     assert.ok(ui && typeof ui === "object" && "resourceUri" in ui);
@@ -114,6 +113,12 @@ export async function createHost(
     bridge = current;
     current.oncalltool = async ({ name, arguments: input }) => {
       assert.ok(entry.actions.includes(name), `Unexpected call to ${name}`);
+      const ui = tools.find((t) => t.name === name)?._meta?.ui;
+      if (ui && typeof ui === "object" && "visibility" in ui)
+        assert.ok(
+          Array.isArray(ui.visibility) && ui.visibility.includes("app"),
+          "Model-only tool",
+        );
       const reply = await client.callTool({ name, arguments: input });
       afterCall?.(name, input, reply);
       return reply;
@@ -167,6 +172,7 @@ export async function createHost(
       { html: resource.text, id },
     );
     await ready.promise;
+    return result;
   }
   return {
     open,

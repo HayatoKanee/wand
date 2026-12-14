@@ -10,9 +10,9 @@ The current test opens two tasks on the same account, changes the selection in e
 
 ## Two-task run with the DOM view
 
-On December 14, 2026, both routes passed the same two-window test using the 0.1.0-beta.4 starter. Wand took 5.3 seconds from installation to a passing test. The mcp-use route took 5.4 seconds. Wand ran first and both used a warm local store. This single run cannot establish a speed advantage.
+On December 14, 2026, both routes passed the two-window test using the 0.1.0-beta.6 starter with the optional Next.js backend. Wand took 5.3 seconds from installation to a passing test. The mcp-use route took 5.1 seconds. The Rust server runs in the release suite and is outside this adapter comparison. Wand ran first and both used a warm local store. This single run cannot establish a speed advantage.
 
-Wand added a [45-line pickup binding](../../examples/lunch/src/pickup/feature.ts) and reused the existing [10-line HTTP route](../../examples/lunch/app/api/mcp/route.ts) and view builder. The comparison uses a [104-line pickup route](route.ts.template), a [21-line view build](build-view.mjs) and a [5-line Next.js config](next.config.ts.template). These counts include imports and exclude blank lines. Both runs use Wand’s task description, renderer and manifest. The counts describe the integration work in this fixture.
+Wand added a [46-line pickup binding](../../examples/lunch/src/pickup/feature.ts) and reused the existing [10-line HTTP route](../../tests/fixtures/next-lunch/app/api/mcp/route.ts) and view builder. The comparison uses a [115-line pickup route](route.ts.template), a [21-line view build](build-view.mjs) and a [5-line Next.js config](next.config.ts.template). These counts include imports and exclude blank lines. Both runs use Wand’s task description, renderer and manifest. The counts describe the integration work in this fixture.
 
 ## Recorded run with the original React pickup view
 

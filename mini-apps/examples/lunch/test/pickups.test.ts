@@ -1,3 +1,4 @@
+import { nodeRuntime } from "../src/server/node.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
@@ -12,7 +13,7 @@ import { pickupFeature } from "../src/pickup/feature.ts";
 import { pickupState } from "../src/pickup/contract.ts";
 
 test("each task keeps its selection when another task edits the same account", async (t) => {
-  const store = new PickupStore(":memory:");
+  const store = new PickupStore(nodeRuntime(":memory:"));
   t.after(() => store.close());
   const { actions } = pickupFeature(store, async () => "");
   const actor = {
@@ -85,8 +86,8 @@ test("each task keeps its selection when another task edits the same account", a
 test("selection, receipts and rescheduling survive restart and belong to one account", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "wand-pickups-"));
   const path = join(dir, "app.sqlite");
-  const store = new PickupStore(path),
-    reopened = new PickupStore(path);
+  const store = new PickupStore(nodeRuntime(path)),
+    reopened = new PickupStore(nodeRuntime(path));
   t.after(() => {
     store.close();
     reopened.close();
@@ -166,7 +167,7 @@ test("upgrading the starter preserves times and drops the old account-wide selec
       }),
     );
   original.close();
-  const store = new PickupStore(path);
+  const store = new PickupStore(nodeRuntime(path));
   t.after(() => {
     store.close();
     rmSync(dir, { recursive: true, force: true });

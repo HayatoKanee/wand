@@ -142,7 +142,7 @@ export function mountTask<State extends TaskState, Actions extends TaskActions>(
 
   const controller = connectTask(
     task,
-    mcpViewHost(task.name, task.launch),
+    mcpViewHost(task.name, task.handoff?.name ?? task.launch),
     draw,
   );
   refresh.onclick = () => void controller.refresh();

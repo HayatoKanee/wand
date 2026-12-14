@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { ActionError, defineAction } from "./action.js";
-import type { Actor } from "./action.js";
+import type { Actor, Visibility } from "./action.js";
 import type { Task, TaskActions, TaskState } from "./task-definition.js";
 import { hasTaskId, taskResume } from "./task-definition.js";
 
 interface Handler<State extends TaskState, Input> {
   description: string;
+  visibility?: Visibility;
   permission: string;
   run(actor: Actor, input: Input): z.input<State> | Promise<z.input<State>>;
 }
@@ -20,8 +21,9 @@ export function bindTask<
   State extends TaskState,
   Launch extends string,
   Actions extends TaskActions,
+  Handoff extends string = never,
 >(
-  task: Task<Name, State, Launch, Actions>,
+  task: Task<Name, State, Launch, Actions, Handoff>,
   server: {
     title: string;
     readHtml(): string | Promise<string>;
@@ -58,6 +60,21 @@ export function bindTask<
     run: checked(server.open),
     effect: "read",
   });
+  const reads = named(task.launch, open) as Record<
+    Launch | Handoff,
+    typeof open
+  >;
+  if (task.handoff) {
+    reads[task.handoff.name] = defineAction({
+      ...common,
+      description: task.handoff.description,
+      visibility: "model",
+      permission: server.open.permission,
+      effect: "read",
+      input: taskResume.required(),
+      run: checked(server.open),
+    });
+  }
   const names = Object.keys(task.actions) as (keyof Actions & string)[];
   const writes = Object.fromEntries(
     names.map((key) => {
@@ -76,14 +93,18 @@ export function bindTask<
     }),
   ) as Record<keyof Actions & string, ReturnType<typeof defineAction>>;
   return {
-    actions: { ...named(task.launch, open), ...writes },
+    actions: { ...reads, ...writes },
     views: named(task.name, { title: task.title, readHtml: server.readHtml }),
     entries: named(task.name, {
       title: server.title,
       launch: task.launch,
-      resume: task.launch,
+      resume: task.handoff?.name ?? task.launch,
       view: task.name,
-      actions: [task.launch, ...names],
+      actions: [
+        task.launch,
+        ...(task.handoff ? [task.handoff.name] : []),
+        ...names,
+      ],
     }),
   };
 }

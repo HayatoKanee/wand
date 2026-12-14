@@ -6,6 +6,7 @@ import tseslint from "typescript-eslint";
 export default defineConfig(
   globalIgnores([
     "**/dist/",
+    "**/target/",
     "**/.next/",
     "**/.wand/",
     "**/next-env.d.ts",

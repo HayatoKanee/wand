@@ -6,4 +6,4 @@ export { defineTask, Select } from "./task-definition.js";
 export type { Task, SelectControl } from "./task-definition.js";
 
 export { defineAction, ActionError } from "./action.js";
-export type { Actor } from "./action.js";
+export type { Actor, Visibility } from "./action.js";

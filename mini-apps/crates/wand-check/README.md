@@ -6,8 +6,8 @@ From the mini-app workspace, use Rust 1.92 or later.
 
 ```sh
 cargo build --locked --manifest-path crates/wand-check/Cargo.toml
-crates/wand-check/target/debug/wand-check packages/wand/fixtures/valid.json
-curl -fsS http://127.0.0.1:3000/api/profile | crates/wand-check/target/debug/wand-check -
+target/debug/wand-check packages/wand/fixtures/valid.json
+curl -fsS http://127.0.0.1:3000/api/profile | target/debug/wand-check -
 cargo test --locked --manifest-path crates/wand-check/Cargo.toml
 ```
 

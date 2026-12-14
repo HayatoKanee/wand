@@ -1,3 +1,4 @@
+import { nodeRuntime } from "../../../src/server/node.ts";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { MCPServer, registerViews } from "mcp-use";
@@ -18,12 +19,12 @@ export const runtime = "nodejs";
 const authenticate = createLunchAuthenticator(
   process.env.WAND_LUNCH_IDENTITIES ?? "[]",
 );
-const store = new PickupStore(
+const store = new PickupStore(nodeRuntime(
   resolve(
     /* turbopackIgnore: true */ process.env.WAND_LUNCH_DB ??
       ".wand/lunch.sqlite",
   ),
-);
+));
 const [js, css] = await Promise.all([
   readFile(resolve(".wand/mcp-use-pickups/index.js"), "utf8"),
   readFile(resolve(".wand/mcp-use-pickups/style.css"), "utf8"),
@@ -79,6 +80,16 @@ async function handle(request: Request) {
       description: "Open your lunch reservations.",
       annotations: { readOnlyHint: true },
       view: { name: "pickups" },
+    },
+    async ({ taskId }) => invoke("pickup:read", () => store.read(actor.id, taskId)),
+  );
+  server.tool(
+    {
+      name: pickupActions.read,
+      inputSchema: taskResume.required(),
+      outputSchema: pickupState,
+      description: "Read the selection in this pickup task.",
+      annotations: { readOnlyHint: true },
     },
     async ({ taskId }) => invoke("pickup:read", () => store.read(actor.id, taskId)),
   );

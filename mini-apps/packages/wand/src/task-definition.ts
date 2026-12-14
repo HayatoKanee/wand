@@ -84,11 +84,14 @@ export interface Task<
   State extends TaskState,
   Launch extends string,
   Actions extends TaskActions,
+  Handoff extends string = string,
 > {
   readonly name: Name;
   readonly title: string;
   readonly state: State;
   readonly launch: Launch;
+  /** Add a model-visible read that resumes this task without opening another view. */
+  readonly handoff?: { name: Handoff; description: string };
   readonly actions: Actions;
   view(context: {
     state: z.output<State>;
@@ -111,16 +114,25 @@ export function defineTask<
   State extends TaskState,
   const Launch extends string,
   const Actions extends TaskActions,
+  const Handoff extends string = never,
 >(
-  task: Task<Name, State, Launch, Actions> & {
+  task: Task<Name, State, Launch, Actions, Handoff> & {
     actions: z.output<NoInfer<State>> extends { taskId: string }
       ? Record<keyof Actions, z.ZodObject<{ taskId: z.ZodUUID }>>
       : unknown;
   },
-): Task<Name, State, Launch, Actions> {
+): Task<Name, State, Launch, Actions, Handoff> {
   if (Object.hasOwn(task.actions, task.launch))
     throw new Error("A task cannot use its launch action for a write.");
   const scoped = hasTaskId(task.state);
+  if (task.handoff) {
+    if (!scoped) throw new Error("A handoff requires a taskId.");
+    if (
+      (task.handoff.name as string) === task.launch ||
+      Object.hasOwn(task.actions, task.handoff.name)
+    )
+      throw new Error("The handoff needs a distinct read tool name.");
+  }
   for (const schema of [task.state, ...Object.values(task.actions)]) {
     const field = "taskId" in schema.shape ? schema.shape.taskId : undefined;
     const uuidV4 =

@@ -3,6 +3,9 @@ import { createHash } from "node:crypto";
 import { create } from "tar";
 import {
   checksums,
+  cliFile,
+  cliFiles,
+  platforms,
   sdkFile,
   starterFile,
   version,
@@ -14,6 +17,7 @@ import {
   mkdir,
   mkdtemp,
   readFile,
+  readdir,
   rename,
   rm,
   writeFile,
@@ -51,12 +55,10 @@ try {
   await cp(join(assets, sdkFile), join(starter, "vendor", sdkFile));
   const lunch = join(root, "examples/lunch");
   for (const name of [
-    "app",
     "src",
     "test",
     "widget",
     "tsconfig.json",
-    "next.config.ts",
     "Dockerfile",
     ".dockerignore",
     "README.md",
@@ -78,6 +80,10 @@ try {
         );
       },
     });
+  }
+  for (const file of ["SKILL.md", "agents/openai.yaml"]) {
+    const skill = ".agents/skills/wand-app";
+    await cp(join(root, skill, file), join(starter, skill, file));
   }
   await cp(join(root, "LICENSE"), join(starter, "LICENSE"));
   await cp(join(root, ".gitignore"), join(starter, ".gitignore"));
@@ -138,10 +144,45 @@ try {
     },
     ["wand-mini-app"],
   );
+  const binaries = process.env.WAND_CLI_DIR;
+  if (!updateLock && binaries) {
+    const dirs = await readdir(binaries);
+    for (const platform of platforms) {
+      const dir = "wand-cli-" + platform;
+      if (!dirs.includes(dir)) {
+        if (process.env.CI) throw Error(`Missing ${dir} in the release.`);
+        continue;
+      }
+      const source = join(binaries, dir, "wand");
+      if (!(await lstat(source)).isFile())
+        throw Error("Expected a CLI executable.");
+      await cp(source, join(temp, "wand"));
+      await cp(join(root, "LICENSE"), join(temp, "LICENSE"));
+      await create(
+        {
+          cwd: temp,
+          file: join(assets, cliFile(platform)),
+          gzip: { level: 9 },
+          portable: true,
+          mtime: new Date("2000-01-01T00:00:00Z"),
+          onWriteEntry(entry) {
+            entry.mode = entry.path === "wand" ? 0o755 : 0o644;
+          },
+        },
+        ["wand", "LICENSE"],
+      );
+    }
+  }
+  const native = await cliFiles(assets);
+  for (const file of await cliFiles(dest))
+    if (!native.includes(file))
+      throw Error(
+        "Use a clean release directory for a different set of CLI platforms.",
+      );
   await writeFile(join(assets, "SHA256SUMS"), await checksums(assets));
   await verifyAssets(assets);
   if (updateLock) await cp(starterLock, lock);
-  for (const name of [sdkFile, starterFile, "SHA256SUMS"])
+  for (const name of [sdkFile, starterFile, ...native, "SHA256SUMS"])
     await rename(join(assets, name), join(dest, name));
   console.log(`Beta assets written to ${dest}`);
 } finally {
