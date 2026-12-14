@@ -1,3 +1,4 @@
+mod add;
 mod auth;
 mod contract;
 mod engine;
@@ -30,6 +31,8 @@ enum Command {
         #[arg(long)]
         starter: Option<PathBuf>,
     },
+    /// Add a read-only feature to an existing TypeScript product or MCP server.
+    Add(add::Options),
     /// Type-check, bundle and validate the app and its views.
     Build,
     /// Print JSON describing the compiled profile, MCP tools and resources.
@@ -125,6 +128,7 @@ async fn shutdown() {
 async fn main() -> Result<()> {
     match Cli::parse().command {
         Command::Init { directory, starter } => project::init(&directory, starter),
+        Command::Add(options) => add::run(options),
         Command::Build => project::build(),
         Command::Inspect { bundle, profile } => {
             let catalog = mcp::Catalog::build(Bundle::load(&bundle)?.inspect()?)?;

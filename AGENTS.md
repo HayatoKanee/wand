@@ -4,6 +4,7 @@ Choose the workspace that owns the change. Each has its own lockfile and toolcha
 
 | Task | Working directory | Guide |
 | --- | --- | --- |
+| Integrate a TypeScript service or MCP server | The existing product package | [Add Wand to a project](mini-apps/docs/existing-projects.md) |
 | Build or extend a product for an AI host | The extracted mini-app starter, or `mini-apps/` for a source checkout | [App author guide](mini-apps/examples/lunch/AGENTS.md) |
 | Develop the mini-app SDK, profile, runtime, MCP adapter or renderer | `mini-apps/` with Rust 1.92+, Node 26 and pnpm 12.8.1 | [Framework contributor instructions](mini-apps/AGENTS.md) |
 | Develop the React UI packages under `packages/` or their examples under `examples/` | Repository root with Node 20 and pnpm 10.28.2 | [Contribution guide](CONTRIBUTING.md) and [UI package design](DESIGN.md) |

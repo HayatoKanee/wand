@@ -16,6 +16,12 @@ The [browser test](../tests/lunch.spec.ts) opens two tasks on the same account. 
 
 A host can pass the task reference to the assistant for the next turn. A person can also see the ID under **Task reference**. A host with several open views still has to decide [which task the person meant](https://github.com/modelcontextprotocol/ext-apps/issues/558). If that choice is unclear, ask before editing.
 
+## Integrating with an existing product
+
+A product can own its MCP transport, identity provider and deployment. [`registerWandApp`](../packages/wand/src/mcp.ts) registers a complete app on that server before it connects. The product supplies a resolver for the current actor. The HTTP handler uses the same registrations after authenticating each request. This keeps schemas, view resources and permission checks consistent across the two Node paths.
+
+[`wand add`](existing-projects.md) generates a feature and a test. For a first read, `defineSummary` derives the text tool and a refreshable view from a single service function. A team can later compose the same feature with a typed task or replace the view. The team decides which service and permission to use. Generation leaves routing, identity and data storage in the product.
+
 ## What to prove
 
 [Developers describe slow testing through live hosts](https://www.reddit.com/r/mcp/comments/1s7ucnf/anyone_else_find_mcp_app_dev_really_slow/). The [MCP Apps SDK](https://apps.extensions.modelcontextprotocol.io/api/documents/testing-mcp-apps.html) offers a local host, and [mcp-use](https://github.com/mcp-use/mcp-use) ships a view pipeline and inspector. Our [comparison](../benchmarks/mcp-use/README.md) passed the same pickup scenario with both Wand and mcp-use.

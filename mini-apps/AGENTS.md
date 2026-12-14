@@ -10,12 +10,13 @@ The first release uses the host's sandboxed HTML view and text tools. A future m
 
 ## Start here
 
-**Building a product with Wand?** Follow the [starter guide](examples/lunch/README.md), [app-author instructions](examples/lunch/AGENTS.md) and [wand-app skill](.agents/skills/wand-app/SKILL.md). They travel with the installable starter. Use the pickup workflow as a working example when you add a capability.
+**Building a product with Wand?** In an existing package, use [`wand add`](docs/existing-projects.md) and connect a product read to your authenticated server. For a new app, follow the [starter guide](examples/lunch/README.md), [app-author instructions](examples/lunch/AGENTS.md) and [wand-app skill](.agents/skills/wand-app/SKILL.md). They travel with the installable starter. Use the pickup workflow as a working example when you add a capability.
 
 **Working on the framework?** Run commands from the directory containing this file. In the public repository this is `mini-apps/`. Use Rust 1.92 or newer, the Node 26 LTS version in [.node-version](.node-version) and the native pnpm version in [package.json](package.json). Keep Node 24 compatibility for existing users. Start with `pnpm install --frozen-lockfile --ignore-scripts` and `pnpm --filter @wand/sdk build`.
 
 | When changing | Start with | First check |
 | --- | --- | --- |
+| Adding Wand to another project | [CLI](crates/wand/src/add.rs), [summary](packages/wand/src/summary.ts), [registration](packages/wand/src/mcp.ts) and [consumer tests](scripts/verify-add.mjs) | Run `cargo test --locked -p wand --test add`, SDK tests and `pnpm test:e2e`. Preserve the caller's routes, tools, instructions and per-request identity. |
 | Manifest fields, entry references or tool schemas | [Profile rules](docs/mini-app-profile.md), [schema source](packages/wand/src/profile.ts) and [app definition](packages/wand/src/app.ts) | Edit the source and fixtures, run `pnpm schema` for a schema change, then `pnpm --filter @wand/sdk test`. |
 | Rust runtime, CLI and compiled app | [Runtime guide](crates/wand/README.md), [engine](crates/wand/src/engine.rs), [TypeScript bridge](packages/wand/src/native.ts) and [bundler](packages/wand/bin/build-app.mjs) | Run `cargo test --workspace --locked` and `pnpm verify`. Inspect the compiled artifact with `target/debug/wand inspect examples/lunch/.wand/app.wand`. |
 | MCP dispatch or the boundary between a host and a view | [Rust server](crates/wand/src/mcp.rs), [Node adapter](packages/wand/src/mcp.ts), [view adapter](packages/wand/src/mcp-view.ts) and [Playwright transport](tests/host.ts) | Run the SDK tests, then `pnpm test:e2e` for the widget and text-only paths. |

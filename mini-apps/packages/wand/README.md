@@ -2,11 +2,28 @@
 
 Build an MCP App in TypeScript. Define the work the assistant can do, the controls a person can use and the saved result they share. Wand derives the profile, tools and view resources from the same app definition.
 
-The [starter](https://github.com/HayatoKanee/wand/tree/main/mini-apps/examples/lunch) includes this SDK. For an existing project, install the matching archive from [GitHub Releases](https://github.com/HayatoKanee/wand/releases).
+The [starter](https://github.com/HayatoKanee/wand/tree/main/mini-apps/examples/lunch) includes this SDK. In an existing TypeScript project, extract the matching CLI archive and keep the SDK tarball beside the executable.
 
 ```sh
-pnpm add ./wand-sdk-0.1.0-beta.6.tgz zod@4.6.7
+wand add orders
+node --test test/wand/orders.test.mjs
 ```
+
+## Use your MCP server
+
+```ts
+import { registerWandApp } from "@wand/sdk/mcp";
+import { createOrdersApp } from "./src/wand/orders.js";
+
+const app = createOrdersApp((actor) => orders.summaryFor(actor));
+const unregister = registerWandApp(server, app, resolveActor);
+```
+
+Call this before connecting your `McpServer` from `@modelcontextprotocol/server` 2.4.0. `resolveActor(context)` returns the currently authenticated `{ id, permissions }` or `null` on each tool call and view read. The server retains its own transport, initialization instructions and endpoint authentication. `unregister()` removes only this app.
+
+The service checks ownership and returns `{ summary, details? }` for the account. Both `read_orders` and `open_orders` require `orders:read`. Reuse `ordersFeature(readOrders)` in a larger app. For an existing HTTP service, mount `createMcpHandlerForApp(app, { authenticate })` on a Node route. See the [integration guide](https://github.com/HayatoKanee/wand/blob/main/mini-apps/docs/existing-projects.md).
+
+To install the SDK alone, use `pnpm add ./wand-sdk-0.1.0-beta.7.tgz`. Add `zod@4.6.7` when importing it in your own action schemas.
 
 ## One app, two ways to interact
 
@@ -47,7 +64,8 @@ Use the matching `wand` executable and the starter's build scripts. Node 26 or 2
 | `@wand/sdk/runtime`             | Import the `Runtime` and `SqliteDatabase` types                                                |
 | `@wand/sdk/task`                | Describe choices with `defineTask` and `Select`. Use `createTaskSession` for a custom renderer |
 | `@wand/sdk/dom`                 | Mount a task with `mountTask(root, task)`                                                      |
-| `@wand/sdk/mcp`                 | Serve the same app through `createMcpHandlerForApp(app, { authenticate })` on Node             |
+| `@wand/sdk/mcp`                 | Register an app on an MCP server or create a Node HTTP handler                                 |
+| `@wand/sdk/summary`             | Turn one authorized read into a text answer and a refreshable view with `defineSummary`        |
 | `@wand/sdk/bearer`              | Configure test accounts for the Node adapter                                                   |
 | `@wand/sdk/profile.schema.json` | Validate the structure of an external profile                                                  |
 

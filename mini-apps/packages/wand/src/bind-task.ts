@@ -3,16 +3,13 @@ import { ActionError, defineAction } from "./action.js";
 import type { Actor, Visibility } from "./action.js";
 import type { Task, TaskActions, TaskState } from "./task-definition.js";
 import { hasTaskId, taskResume } from "./task-definition.js";
+import { named } from "./named.js";
 
 interface Handler<State extends TaskState, Input> {
   description: string;
   visibility?: Visibility;
   permission: string;
   run(actor: Actor, input: Input): z.input<State> | Promise<z.input<State>>;
-}
-
-function named<Key extends string, T>(key: Key, value: T) {
-  return { [key]: value } as Record<Key, T>;
 }
 
 /** Bind only on the server. The returned parts compose with defineApp. */

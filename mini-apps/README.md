@@ -1,6 +1,6 @@
 # Wand
 
-**Ship your app as part of the agent.** Wand is a framework for building MCP Apps in TypeScript. A person and an assistant can take turns on a task inside the same conversation. The Rust server runs the app, exposes its tools and serves its views.
+**Ship your app as part of the agent.** Wand is a framework for building MCP Apps in TypeScript. A person and an assistant can take turns on a task inside the same conversation. Run the app with Wand's Rust server or register it on a server you already run.
 
 | What the person says or does | What happens                                                                                                 |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -13,7 +13,18 @@ The developer decides which actions a person, the assistant or both can use. The
 
 ## Run it
 
-**App developers** can start from the [standalone starter](examples/lunch/README.md). The beta.6 candidate pairs a platform-specific `wand` executable with the TypeScript starter. Install Node 26 or 24 and pnpm to build. The compiled app runs without Node, npm or a Rust toolchain.
+**Existing project** · [Run `wand add orders`](docs/existing-projects.md) in a TypeScript package. Connect one authorized read to a text tool and a refreshable view. If you have an MCP server, register the app before connecting the transport.
+
+```ts
+import { registerWandApp } from "@wand/sdk/mcp";
+import { createOrdersApp } from "./src/wand/orders.js";
+
+registerWandApp(server, createOrdersApp(readOrders), resolveActor);
+```
+
+You supply `readOrders` and `resolveActor`. If you have an HTTP router, [mount the Node handler](docs/existing-projects.md#have-an-http-service) on a route instead.
+
+**New project** · [Run `wand init my-app`](examples/lunch/README.md) with the matching starter. The beta.7 candidate uses Node 26 or 24 and pnpm to build. The compiled app runs without Node, npm or a Rust toolchain.
 
 **Framework contributors** work in `mini-apps/` in the public repository. Use Rust 1.92 or newer, the Node version in [`.node-version`](.node-version) and [pnpm 12.8.1](https://pnpm.io/installation).
 
@@ -62,6 +73,8 @@ The [working app](examples/lunch/src/server/app.ts) binds each feature to a smal
 The native runtime embeds QuickJS and exposes SQLite, UUIDs and bundled views. Use the Node adapter for network-dependent product services. The server currently uses local bearer accounts. Paid actions requiring verified approval remain blocked. [Security and deployment boundaries](SECURITY.md)
 
 ## Upgrading
+
+From beta.6, extract the entire CLI archive and run `wand add orders --sdk /path/to/wand-sdk-0.1.0-beta.7.tgz` to upgrade an existing package and add a feature. You can also update the SDK alone. Existing app definitions and HTTP handlers keep their signatures. Profile 0.1 and stored data are unchanged.
 
 From beta.5, update the SDK archive and lockfile. Existing Node apps can keep the HTTP adapter. For the native starter, switch to a default app factory and follow the [identity and database migration](examples/lunch/README.md#upgrade-from-beta5). Rebuild both views and server. Profile 0.1 is unchanged. The lunch app adds dedicated `read_cart` and `read_pickups` tools.
 

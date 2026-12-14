@@ -146,6 +146,7 @@ try {
   );
   const binaries = process.env.WAND_CLI_DIR;
   if (!updateLock && binaries) {
+    await cp(join(assets, sdkFile), join(temp, sdkFile));
     const dirs = await readdir(binaries);
     for (const platform of platforms) {
       const dir = "wand-cli-" + platform;
@@ -169,7 +170,7 @@ try {
             entry.mode = entry.path === "wand" ? 0o755 : 0o644;
           },
         },
-        ["wand", "LICENSE"],
+        ["wand", "LICENSE", sdkFile],
       );
     }
   }

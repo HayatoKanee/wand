@@ -1,11 +1,22 @@
 ---
 name: wand-app
-description: Build, change, or verify a TypeScript Wand MCP App. Use for adding tools, choosing when to show a view, handing a task between a person and an assistant, and checking the compiled app with the Wand CLI. Applies to an extracted starter or a Wand source checkout.
+description: Build, integrate, or verify a TypeScript Wand MCP App. Use wand add and registerWandApp in existing packages, or extend a standalone app. Choose when to show a view and test the handoff between a person and an assistant.
 ---
 
 # Build a Wand task
 
-Locate the app by its `src/server/app.ts`. Read its `AGENTS.md`. In the framework checkout, use `examples/lunch` as the app directory. Run `pnpm install --frozen-lockfile --ignore-scripts` at the workspace root or in the extracted starter. Use the matching `wand` executable. In the workspace, `pnpm verify` builds it and the SDK. Run subsequent CLI commands in the app directory with `../../target/debug` on PATH.
+Read the project's `AGENTS.md` and find where it connects its services and authenticates requests. Use the matching `wand` executable.
+
+## Integrate with an existing package
+
+1. Run `wand add orders --dry-run` in the package that owns the service. Substitute the product's feature name. Review the file and dependency plan before running `wand add orders`. Keep the SDK archive beside the CLI. Use `--no-install` if the project manages dependencies separately.
+2. Supply a read that checks ownership for the current actor and returns `{ summary, details? }`. Match the generated permission to the product's actual permission. If a Wand app already exists, add `ordersFeature(readOrders)` to its features.
+3. Otherwise use `createOrdersApp(readOrders)`. For an existing MCP server, import `registerWandApp` from `@wand/sdk/mcp` and call `registerWandApp(server, app, resolveActor)` before connecting. For an existing Node route, use `createMcpHandlerForApp(app, { authenticate })`. Reuse the product's authentication on every request.
+4. Run `node --test test/wand/orders.test.mjs` and the product tests. Verify the old tools still work, another account keeps its own data and revoked access prevents a refresh. Use the existing build and deployment process.
+
+## Extend a standalone app
+
+Locate the app by its `src/server/app.ts`. In the framework checkout, use `examples/lunch` as the app directory. Run `pnpm install --frozen-lockfile --ignore-scripts` at the workspace root or in the extracted starter. In the workspace, `pnpm verify` builds the CLI and SDK. Run subsequent CLI commands in the app directory with `../../target/debug` on PATH.
 
 ## Decide what each participant can do
 
@@ -25,7 +36,7 @@ Write down the user's outcome, the resource they mean, the smallest useful text 
 
 ## Verify without live accounts
 
-Run `pnpm verify`, then `wand inspect`. Check each entry, JSON schema, permission, UI resource and tool visibility. Use `wand inspect --profile` for the open manifest. These checks need no production credentials.
+In the standalone app run `pnpm verify`, then `wand inspect`. Check each entry, JSON schema, permission, UI resource and tool visibility. Use `wand inspect --profile` for the open manifest. These checks need no production credentials.
 
 Add tests for the actual change. Start two tasks, choose different resources, let the assistant continue one, then reopen both. Assert the chosen change and the untouched resource. Cover another account, a read-only actor, a stale revision and a retry after a committed write. In the framework checkout run `pnpm test:e2e` from the workspace root.
 

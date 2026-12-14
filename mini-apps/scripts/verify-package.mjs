@@ -13,6 +13,7 @@ import {
   starterFile as starter,
   verifyAssets,
 } from "./beta-assets.mjs";
+import { verifyAdd } from "./verify-add.mjs";
 import { verifySdk } from "./verify-sdk.mjs";
 import { renamePickupView } from "./rename-pickup-view.mjs";
 import products from "../tests/fixtures/products/package.json" with { type: "json" };
@@ -85,6 +86,7 @@ try {
   };
   if (!comparison) {
     await verifySdk(release, join(temporary, "sdk-only"), pnpm);
+    await verifyAdd(release, binary, join(temporary, "add"), pnpm);
     const repeat = join(temporary, "repacked");
     await pnpm(["beta:pack", repeat]);
     // verifyAssets checks the downloaded bytes. Different zlib builds can encode

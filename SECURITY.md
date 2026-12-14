@@ -1,12 +1,15 @@
 # Wand security
 
-The MCP App release candidate pairs Wand CLI and SDK 0.1.0-beta.6 with open profile 0.1. Node 26 and 24 are supported for building and testing. The compiled server runs in Rust. The optional Node compatibility fixture uses Next.js 16 and React 19.
+The MCP App release candidate pairs Wand CLI and SDK 0.1.0-beta.7 with open profile 0.1. Node 26 and 24 are supported for building and testing. The compiled server runs in Rust. The optional Node compatibility fixture uses Next.js 16 and React 19.
 
 ## Report a problem
 
 [Report a vulnerability privately on GitHub](https://github.com/HayatoKanee/wand/security/advisories/new). Include the affected version, boundary and impact. Use synthetic data. Omit credentials, private app bundles, production traces and customer details.
 
 ## Operator responsibilities
+
+- Run `wand add` only in a trusted project with a verified CLI and SDK archive. A matching package name and version cannot establish the archive's provenance. Review `--dry-run` first. Use `--no-install` to handle installation separately.
+- When using `registerWandApp`, the embedding server protects the transport, initialization, discovery and its own tools. Resolve the active account for every Wand call and view read. Never reuse one person's identity across connections.
 
 - Build and run only bundles you trust. `wand inspect` executes the app factory. The embedded JS runtime has limited host capabilities and fresh globals per call. Use process and storage isolation between deployments. Use `wand-check` for a data-only manifest.
 - Keep the default loopback binding for development. For remote access, terminate TLS at a trusted proxy, configure allowed Host values and isolate the upstream. The Rust endpoint rejects requests with an Origin header. The Node adapter accepts browser origins only when explicitly configured.

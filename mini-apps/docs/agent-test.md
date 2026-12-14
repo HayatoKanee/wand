@@ -19,6 +19,16 @@ To test an extracted release, run `wand build` in its freshly installed lunch st
 
 The [inference client](../tests/agent-model.ts) requires a loopback HTTP endpoint under `/v1`. It never follows redirects or forwards an API key. Use a trusted service that performs local inference. Keep the test off public endpoints. The server uses a fresh synthetic account and an in-memory database. The model receives the app instructions, model-visible tool schemas, synthetic conversation, task references and tool results. It receives no bearer token, HTML or database access.
 
+## Test a generated integration
+
+After `pnpm verify`, run the [generated feature test](../packages/wand/test/agent-add.mjs) against the same trusted local model.
+
+```sh
+WAND_LLM_URL=http://127.0.0.1:8080/v1 WAND_LLM_MODEL=your-local-model pnpm test:agent:add
+```
+
+This runs `wand add` twice in a temporary package, registers both apps alongside an existing MCP tool and includes their instructions in the server's guidance. Eight English and Chinese requests test the choice between a text answer and a refreshable view. Each case starts a fresh conversation. The test checks the tool name and input before execution, then checks the product result and any expected text answer. The text checks match known phrases and can miss paraphrases. Run `pnpm test:e2e` separately to verify what the person can see and refresh.
+
 ## What counts as a pass
 
 | Person's request                                                                   | Expected outcome                                                                                   |

@@ -10,13 +10,14 @@ wand --help
 
 ## Commands
 
-| Command                          | Effect                                                                                                                                                       |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `wand init DIR [--starter FILE]` | Extract the matching trusted starter into a new directory. The default looks for the versioned tarball in the current directory, then beside the executable. |
-| `wand build`                     | Run the app's `pnpm run build:app`, load the app and validate its catalog. Replace `.wand/app.wand` only after a successful build.                           |
-| `wand inspect [BUNDLE]`          | Print the profile, initialization instructions, MCP tools and resource descriptors as JSON. Use `--profile` for just the manifest.                           |
-| `wand dev`                       | Build once, use local identities and serve on loopback. Restart after edits.                                                                                 |
-| `wand serve [BUNDLE]`            | Load a trusted bundle directly. Defaults to `.wand/app.wand`. The serving machine needs no JavaScript toolchain.                                             |
+| Command                          | Effect                                                                                                                                                                                                                      |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wand init DIR [--starter FILE]` | Extract the matching trusted starter into a new directory. The default looks for the versioned tarball in the current directory, then beside the executable.                                                                |
+| `wand add [NAME]`                | [Add a feature](../../docs/existing-projects.md) to an existing package. Use `--dir` to select a package, `--dry-run` to inspect changes, `--sdk` for a trusted SDK archive and `--no-install` to skip the package manager. |
+| `wand build`                     | Run the app's `pnpm run build:app`, load the app and validate its catalog. Replace `.wand/app.wand` only after a successful build.                                                                                          |
+| `wand inspect [BUNDLE]`          | Print the profile, initialization instructions, MCP tools and resource descriptors as JSON. Use `--profile` for just the manifest.                                                                                          |
+| `wand dev`                       | Build once, use local identities and serve on loopback. Restart after edits.                                                                                                                                                |
+| `wand serve [BUNDLE]`            | Load a trusted bundle directly. Defaults to `.wand/app.wand`. The serving machine needs no JavaScript toolchain.                                                                                                            |
 
 Build with the [starter](../../examples/lunch/README.md). It uses Node 26 or 24 and pnpm. The `wand/1` file contains a bundled JS program and HTML assets. It is an executable deployment artifact. Treat it like application code, including when you inspect it. The [open app profile](../../docs/mini-app-profile.md) is a separate JSON document. Use [wand-check](../wand-check/README.md) to validate a manifest without executing the app.
 

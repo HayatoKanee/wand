@@ -32,10 +32,13 @@ WAND_TEST_RELEASE_DIR="$out" node scripts/test-container.mjs
 
 The last command needs Docker and the CLI archive for the Docker server's Linux architecture. Without `WAND_CLI_DIR`, `pnpm beta:pack` creates the SDK and starter for source-level checks. In a checkout `pnpm test:e2e` can build the local executable with Cargo.
 
+Each CLI archive includes the executable, license and matching SDK tarball. Extract all three files to try [`wand add`](existing-projects.md). The verifier compares every embedded SDK with the standalone SDK byte for byte.
+
 ## What must pass
 
 | Check               | Evidence                                                                                                                                                                                                                                                        |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Existing package    | [`wand add` consumer](../scripts/verify-add.mjs) adds two features to a package. An existing MCP tool survives registration. Text and view refresh agree on both server paths. A second account stays isolated and a revoked read clears the view.              |
 | Profile and catalog | The independent Rust validator and TypeScript SDK agree on the fixtures. `wand inspect --profile` matches the profile inside `wand inspect`.                                                                                                                    |
 | Clean consumers     | [SDK-only consumer](../tests/fixtures/sdk-consumer.ts) compiles and runs with only the SDK and Zod. The fresh starter initializes in a new directory, passes `pnpm verify` before setup, and preserves a working bundle after a rejected Node import.           |
 | Runtime             | A new JS context sees durable state and no previous globals. A timed-out transaction rolls back. Native serving works with no executables on PATH.                                                                                                              |

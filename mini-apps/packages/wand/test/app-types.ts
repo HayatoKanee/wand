@@ -1,3 +1,6 @@
+import { defineSummary } from "../dist/summary.js";
+import { registerWandApp } from "../dist/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { bindTask, defineAction, defineApp } from "../dist/index.js";
 import { defineTask, Select } from "../dist/task.js";
 import { z } from "zod";
@@ -117,3 +120,32 @@ defineApp({
 });
 // @ts-expect-error A feature list cannot silently replace top-level actions.
 defineApp({ ...identity, ...draft, features: [draft] });
+
+const summary = defineSummary({
+  name: "status",
+  title: "Status",
+  permission: "status:read",
+  read: (actor) => ({ summary: actor.id }),
+});
+const appWithSummary = defineApp({
+  id: "app.status",
+  title: "Status",
+  version: "1.0.0",
+  features: [summary],
+});
+const launch: "open_status" = summary.entries.status.launch;
+// @ts-expect-error Generated summary names must stay literal.
+void summary.actions.open_other;
+declare const server: McpServer;
+const remove: () => void = registerWandApp(
+  server,
+  appWithSummary,
+  async (context) =>
+    context.http?.req ? { id: "test", permissions: [] } : null,
+);
+// @ts-expect-error Registration needs a per-request actor resolver.
+registerWandApp(server, appWithSummary);
+// @ts-expect-error A fixed identity cannot replace the resolver on a shared server.
+registerWandApp(server, appWithSummary, { id: "test", permissions: [] });
+void remove;
+void launch;

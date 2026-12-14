@@ -8,9 +8,9 @@ Use the matching Wand CLI and starter archive from the same build. Verify the SH
 
 ```sh
 mkdir wand-bin
-tar -xzf wand-macos-arm64-0.1.0-beta.6.tgz -C wand-bin
+tar -xzf wand-macos-arm64-0.1.0-beta.7.tgz -C wand-bin
 export PATH="$PWD/wand-bin:$PATH"
-wand init my-app --starter wand-mini-app-starter-0.1.0-beta.6.tgz
+wand init my-app --starter wand-mini-app-starter-0.1.0-beta.7.tgz
 cd my-app
 ```
 
@@ -70,7 +70,7 @@ Only the native executable, the trusted bundle, configured identities and a writ
 For a container build, extract the **Linux** executable for the target architecture into `vendor/`. The example uses an arm64 Docker host. Set `WAND_IDENTITIES` through your secret store before starting the container. Its JSON array has the same shape as the local identities file. Assign separate, randomly generated 32-byte base64url credentials and only the permissions each actor needs.
 
 ```sh
-tar -xzf ../wand-linux-arm64-0.1.0-beta.6.tgz -C vendor wand
+tar -xzf ../wand-linux-arm64-0.1.0-beta.7.tgz -C vendor wand
 docker build -t wand-mini-app .
 docker run --rm -p 127.0.0.1:3000:3000 --mount source=wand-state,target=/data --env WAND_IDENTITIES wand-mini-app
 ```

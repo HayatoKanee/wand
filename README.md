@@ -1,8 +1,8 @@
 # Wand
 
-**Ship your app as part of the agent.** Wand is a framework for building MCP Apps in TypeScript. A person can choose in a view and ask the assistant to continue with that choice. The Rust runtime serves the tools and views. Your product service authorizes the change and saves the result.
+**Ship your app as part of the agent.** Wand is a framework for building MCP Apps in TypeScript. A person can choose in a view and ask the assistant to continue with that choice. Run the app with Wand’s Rust server or add its tools and views to an existing MCP server. Your product service authorizes the change and saves the result.
 
-[Build with Wand](mini-apps/README.md) · [Define a task](mini-apps/docs/tasks.md) · [Open profile](mini-apps/docs/mini-app-profile.md) · [Contribute](mini-apps/README.md#join-the-project) · [MIT license](LICENSE)
+[Start an app](mini-apps/examples/lunch/README.md) · [Add Wand to a project](mini-apps/docs/existing-projects.md) · [Framework](mini-apps/README.md) · [Define a task](mini-apps/docs/tasks.md) · [Open profile](mini-apps/docs/mini-app-profile.md) · [Contribute](mini-apps/README.md#join-the-project) · [MIT license](LICENSE)
 
 ## React UI packages
 

@@ -19,6 +19,7 @@
     "test": "pnpm --filter @wand/sdk test && pnpm --filter @wand/lunch test && pnpm --filter @wand/products test",
     "test:e2e": "node scripts/verify-package.mjs",
     "test:agent": "node --test tests/agent.ts",
+    "test:agent:add": "node --test packages/wand/test/agent-add.mjs",
     "verify": "pnpm --filter @wand/sdk build && cargo build --locked -p wand && PATH=\"$PWD/target/debug:$PATH\" pnpm --filter @wand/lunch verify"
   },
   "devDependencies": {

@@ -43,9 +43,12 @@ export async function verifyAssets(dir) {
     execFileSync("tar", ["-tzf", join(dir, file)], { encoding: "utf8" })
       .trim()
       .split("\n");
+  const sdk = await readFile(join(dir, sdkFile));
   for (const name of await cliFiles(dir)) {
-    if (files(name).join("\n") !== "wand\nLICENSE")
+    if (files(name).join("\n") !== ["wand", "LICENSE", sdkFile].join("\n"))
       throw new Error(`Unexpected CLI contents: ${name}`);
+    if (!execFileSync("tar", ["-xOf", join(dir, name), sdkFile]).equals(sdk))
+      throw new Error(`The CLI archive ${name} includes a different SDK.`);
   }
   for (const path of files(sdkFile)) {
     if (
@@ -68,6 +71,6 @@ export async function verifyAssets(dir) {
     join(dir, starterFile),
     "wand-mini-app/vendor/" + sdkFile,
   ]);
-  if (!embedded.equals(await readFile(join(dir, sdkFile))))
+  if (!embedded.equals(sdk))
     throw new Error("The starter includes a different SDK.");
 }

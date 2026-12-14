@@ -1,6 +1,6 @@
 {
   "name": "@wand/sdk",
-  "version": "0.1.0-beta.6",
+  "version": "0.1.0-beta.7",
   "private": true,
   "type": "module",
   "bin": {
@@ -39,10 +39,14 @@
     "./runtime": {
       "types": "./dist/runtime.d.ts",
       "import": "./dist/runtime.js"
+    },
+    "./summary": {
+      "types": "./dist/summary.d.ts",
+      "import": "./dist/summary.js"
     }
   },
   "scripts": {
-    "build": "node scripts/clean.mjs && tsc -p tsconfig.json",
+    "build": "node scripts/clean.mjs && tsc -p tsconfig.json && node scripts/summary-view.mjs",
     "schema": "pnpm build && node scripts/schema.mjs",
     "test": "pnpm build && tsc -p test/tsconfig.json && node --test test/*.test.mjs"
   },
