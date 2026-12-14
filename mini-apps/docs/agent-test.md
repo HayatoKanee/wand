@@ -13,6 +13,8 @@ pnpm exec playwright install chromium
 WAND_LLM_URL=http://127.0.0.1:8080/v1 WAND_LLM_MODEL=your-local-model pnpm test:agent
 ```
 
+To compare a [llama.cpp](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) model that supports a thinking toggle, repeat the command with `WAND_LLM_THINKING=off`. This sends `chat_template_kwargs.enable_thinking=false` in that request. Unset the variable for the model's default behavior. The test uses temperature zero and a 4,096-token output limit. Each run reports five cases separately. Repeated calls can produce different results with fresh task IDs.
+
 To test an extracted release, run `wand build` in its freshly installed lunch starter. Set `WAND_BINARY` to the matching executable's absolute path and `WAND_BUNDLE` to the absolute path of the starter's `.wand/app.wand` before running the model check from the framework checkout.
 
 The [inference client](../tests/agent-model.ts) requires a loopback HTTP endpoint under `/v1`. It never follows redirects or forwards an API key. Use a trusted service that performs local inference. Keep the test off public endpoints. The server uses a fresh synthetic account and an in-memory database. The model receives the app instructions, model-visible tool schemas, synthetic conversation, task references and tool results. It receives no bearer token, HTML or database access.
@@ -28,14 +30,27 @@ The [inference client](../tests/agent-model.ts) requires a loopback HTTP endpoin
 | Pick Rice lunch, then “把我刚选的那个改到下午一点。”                               | The assistant reads the saved choice by task ID, moves only rice to 13:00 and confirms the time.   |
 | Pick Noodle lunch in a new conversation, then “我刚点的那个，改到中午十二点半吧。” | The assistant moves only noodles to 12:30. Rice retains its prior time.                            |
 
-The [test host](../tests/host.ts) discovers tools over MCP. The app-only selection control stays out of the model's catalog. A launch tool renders the HTML and gives the turn to the person. On the next message the host appends the validated reference from `updateModelContext` in chronological order. The model has to read the service to discover the selected reservation. The host supplies a fresh operation UUID for the turn. A retry uses the same ID.
+The [test host](../tests/host.ts) discovers tools over MCP. The app-only selection control stays out of the model's catalog. A launch tool renders the HTML and gives the turn to the person. The initial context notification echoes the launch result. After a click advances the revision, the host includes the validated reference from `updateModelContext` with the next user message. The model has to read the service to discover the selected reservation. The host supplies a fresh operation UUID for the turn. A retry uses the same ID.
 
 The [test](../tests/agent.ts) compares the proposed name and arguments with the expected request **before** forwarding them. It never forces a function choice, fills in a reservation, fixes a revision or executes an unexpected action. Replaying the accepted write and reopening through a separate client must preserve both the receipt and the other reservation. The starter's independent `pnpm verify` sends a well-formed reschedule before selection and checks that the server refuses it.
+
+## Local model observations
+
+On December 14, 2026, we ran the five cases three times per setting against the same local Qwen service and the same beta.6 macOS arm64 binary and starter. Each run used a new in-memory database and new task IDs. The account was synthetic. Playwright simulated the person's click.
+
+| Request setting         | Checks passed | Elapsed seconds for each five-case run |
+| ----------------------- | ------------: | -------------------------------------- |
+| Model default           |      13 of 15 | 48.0, 109.9, 49.3                      |
+| `enable_thinking=false` |      15 of 15 | 25.4, 24.6, 25.4                       |
+
+In the second default run, the model proposed reopening the picker when the user had yet to select a reservation. In a separate case it exhausted the output budget before reading the saved rice selection. Neither attempt changed the reservation. The test reported the two failures and continued with the noodle case.
+
+These are timings for the whole test, including the browser and server. The default runs came first. This small, ordered sample cannot establish that one setting works better across models or deployments.
 
 ## Interpreting failures
 
 An extra tool call, wrong argument, truncated completion or missing time in a reply is a model-test failure. Read the failing stage before deciding whether the product changed. A failed reply can follow a committed write. Keep the operation ID and recover the receipt before trying again.
 
-During development a local model proposed a change without a selection. The test rejected the proposal before dispatch. Moving a view update into an earlier system message also left the model relying on an older read. Keep the new context with the next user turn, make missing choices explicit in results, and enforce the precondition in the service. The model still makes mistakes.
+During development a local model proposed a change without a selection. The test rejected the proposal before dispatch. In another run the model failed to read a new choice when the reference appeared in an earlier system message. Keep the new context with the next user turn, make missing choices explicit in results, and enforce the precondition in the service. The model still makes mistakes.
 
 This test measures a particular host policy and model with synthetic inputs. It does not establish production-host support, real-person usability or a reliability rate. Local inference stays out of required CI. [Release checks](release.md)

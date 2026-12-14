@@ -80,6 +80,9 @@ export function localInference() {
               temperature: 0,
               max_tokens: 4096,
               stream: false,
+              ...(process.env.WAND_LLM_THINKING === "off" && {
+                chat_template_kwargs: { enable_thinking: false },
+              }),
             }),
           });
           assert.ok(response.ok, `Inference returned HTTP ${response.status}.`);

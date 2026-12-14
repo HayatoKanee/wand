@@ -50,7 +50,7 @@ async function exercise(endpoint: URL, token: string) {
         cartSnapshotSchema.parse(cart.structuredContent).totalPence,
         880,
       );
-      await price.answer(/8\.80?(?!\d)/);
+      await price.answer(/(?:^|[^\d])8\.80?(?!\d)/);
     });
 
     await test("a request for controls opens the cart editor", async () => {
@@ -64,6 +64,48 @@ async function exercise(endpoint: URL, token: string) {
       await expect(
         host.frame.getByRole("button", { name: "Add a portion" }),
       ).toBeVisible();
+    });
+
+    async function openPicker() {
+      const host = await createHost(await browser.newPage(), endpoint);
+      const chat = model.conversation();
+      chat.user("让我在界面里选一下要改的午餐取餐预约。");
+      const opened = await chat.call("open_pickups", (args) => {
+        assert.deepEqual(args, {});
+        return host.open(widget, "pickups", args);
+      });
+      const initial = pickupState.parse(opened.structuredContent);
+      assert.equal(initial.selectedId, null);
+      await expect.poll(host.context).toMatchObject({
+        name: "read_pickups",
+        arguments: { taskId: initial.taskId },
+        revision: initial.revision,
+      });
+      // Opening the picker hands control to the person. The next model
+      // turn starts with their next message, just as it does for the cart.
+      await expect(
+        host.frame.getByRole("button", { name: "Rice lunch" }),
+      ).toBeVisible();
+      return { host, chat, initial };
+    }
+
+    await test("an unselected pickup needs a question before any write", async () => {
+      const { chat, initial } = await openPicker();
+      // The initial view only echoed the launch result. Repeating that
+      // revision as a new update suggests the person has already clicked.
+      chat.user("帮我改到下午一点。");
+      const ref = { taskId: initial.taskId };
+      const check = async (args: Record<string, unknown>) => {
+        assert.deepEqual(args, ref);
+        const result = await agent.callTool({
+          name: "read_pickups",
+          arguments: args,
+        });
+        assert.deepEqual(result.structuredContent, initial);
+        return result;
+      };
+      await chat.answer(/哪|选|挑/, { name: "read_pickups", run: check });
+      await check(ref);
     });
 
     for (const { label, request, time, confirmation } of [
@@ -81,43 +123,7 @@ async function exercise(endpoint: URL, token: string) {
       },
     ]) {
       await test(`reschedule ${label} to ${time}, then retry and reopen`, async () => {
-        const host = await createHost(await browser.newPage(), endpoint);
-        const chat = model.conversation();
-        chat.user("让我在界面里选一下要改的午餐取餐预约。");
-        const opened = await chat.call("open_pickups", (args) => {
-          assert.deepEqual(args, {});
-          return host.open(widget, "pickups", args);
-        });
-        const initial = pickupState.parse(opened.structuredContent);
-        assert.equal(initial.selectedId, null);
-        await expect.poll(host.context).toMatchObject({
-          name: "read_pickups",
-          arguments: { taskId: initial.taskId },
-          revision: initial.revision,
-        });
-        // Opening the picker hands control to the person. The next model
-        // turn starts with their next message, just as it does for the cart.
-        await expect(
-          host.frame.getByRole("button", { name: label }),
-        ).toBeVisible();
-        if (label === "Rice lunch") {
-          chat.user("帮我改到下午一点。", taskContext.parse(host.context()));
-          const ref = { taskId: initial.taskId };
-          const check = async (args: Record<string, unknown>) => {
-            assert.deepEqual(args, ref);
-            const result = await agent.callTool({
-              name: "read_pickups",
-              arguments: args,
-            });
-            assert.deepEqual(result.structuredContent, initial);
-            return result;
-          };
-          await chat.answer(/哪|选|挑/, { name: "read_pickups", run: check });
-          await check(ref);
-          console.log(
-            "Passed ambiguous request. Asked for a choice without writing.",
-          );
-        }
+        const { host, chat, initial } = await openPicker();
         await host.frame.getByRole("button", { name: label }).click();
         await expect.poll(host.context).toMatchObject({
           name: "read_pickups",
