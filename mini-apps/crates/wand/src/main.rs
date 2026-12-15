@@ -25,13 +25,20 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Create a project from the matching release archive, offline.
+    /// Create a project from the matching release archive.
     Init {
         directory: PathBuf,
+        /// Explicit path to a trusted starter instead of the bundled archive.
         #[arg(long)]
         starter: Option<PathBuf>,
+        /// Install the exact Wand CLI as a dev dependency with pnpm (default via npm).
+        #[arg(long)]
+        pin_cli: bool,
+        /// Extract only, even when invoked through npx.
+        #[arg(long, conflicts_with = "pin_cli")]
+        no_install: bool,
     },
-    /// Add a read-only feature to an existing TypeScript product or MCP server.
+    /// Add a feature and its test to an existing TypeScript product or MCP server.
     Add(add::Options),
     /// Type-check, bundle and validate the app and its views.
     Build,
@@ -127,7 +134,12 @@ async fn shutdown() {
 #[tokio::main]
 async fn main() -> Result<()> {
     match Cli::parse().command {
-        Command::Init { directory, starter } => project::init(&directory, starter),
+        Command::Init {
+            directory,
+            starter,
+            pin_cli,
+            no_install,
+        } => project::init(&directory, starter, pin_cli && !no_install),
         Command::Add(options) => add::run(options),
         Command::Build => project::build(),
         Command::Inspect { bundle, profile } => {

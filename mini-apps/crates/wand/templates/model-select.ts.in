@@ -1,0 +1,29 @@
+import { defineApp } from "@wand/sdk";
+import { defineModel, type ModelPickerService } from "@wand/sdk/model";
+
+// Return { taskId, revision, summary, selectedPart } from read and select.
+// Validate the part against this model and save the choice for this actor.
+export function {{camel}}Feature(service: ModelPickerService) {
+  return defineModel({
+    name: "{{key}}",
+    title: "{{title}}",
+    permission: "{{key}}:read",
+    read: (actor, input) => service.read(actor, input),
+    load: (actor, input) => service.load(actor, input),
+    select: {
+      permission: "{{key}}:edit",
+      run: (actor, input) => service.select(actor, input),
+    },
+  });
+}
+
+export function create{{pascal}}App(service: ModelPickerService) {
+  return defineApp({
+    id: "app.{{slug}}",
+    title: "{{title}}",
+    version: "1.0.0",
+    instructions:
+      "Call open_{{key}} once to let the person pick a part and wait. Use read_{{key}} with the same taskId to check the saved choice. If the task or selection is unclear, ask.",
+    features: [{{camel}}Feature(service)],
+  });
+}

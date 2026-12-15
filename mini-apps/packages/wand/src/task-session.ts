@@ -22,6 +22,28 @@ export function createTaskSession(
   task: RenderableTask,
   launch: z.input<typeof taskResume> = {},
 ) {
+  const session = createViewSession(task, launch);
+  return {
+    get canResume() {
+      return session.canResume;
+    },
+    accept(value: unknown) {
+      const result = session.accept(value);
+      if (!result) return;
+      const { revision, controls, taskId } = result;
+      return { revision, controls, taskId };
+    },
+    choose: session.choose,
+    resume: session.resume,
+  };
+}
+
+// Built-in renderers can also submit validated values from a particular
+// snapshot. Keep the public selection API limited to its offered options.
+export function createViewSession(
+  task: RenderableTask,
+  launch: z.input<typeof taskResume> = {},
+) {
   const scoped = hasTaskId(task.state);
   let revision = -1;
   let taskId = taskResume.parse(launch).taskId;
@@ -52,18 +74,22 @@ export function createTaskSession(
     taskId = id;
     revision = next;
     controls = rendered;
-    return { revision, controls, taskId };
+    return { revision, controls, taskId, state };
   }
 
   function choose(control: SelectControl, value: string) {
     const option = control.options.find((item) => item.value === value);
     if (!controls.includes(control) || !option)
       throw new Error("That choice is no longer available.");
-    const name = control.onSelect;
-    const key = JSON.stringify([name, option.input, revision]);
+    return submit(control.onSelect, option.input);
+  }
+
+  function submit(name: string, input: object) {
+    if (revision < 0) throw new Error("Open the task before editing it.");
+    const key = JSON.stringify([name, input, revision]);
     const operationId = attempts.get(key) ?? crypto.randomUUID();
     const args: Record<string, unknown> = {
-      ...option.input,
+      ...input,
       ...(taskId && { taskId }),
       revision,
       operationId,
@@ -86,6 +112,7 @@ export function createTaskSession(
     },
     accept,
     choose,
+    submit,
     resume,
   };
 }

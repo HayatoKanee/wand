@@ -9,6 +9,8 @@ wand add orders
 node --test test/wand/orders.test.mjs
 ```
 
+For a model, `wand add design --view model` generates an inspector. Implement `read` and `load`. Choose `--mode select` to add a saved part choice with `select` or `--mode edit` for `select` plus `save`. A standalone form generated with `--view form` takes `read` and `save`. The submit tool defaults to the view. Include `--skill` for the optional coding agent guide.
+
 ## Use your MCP server
 
 ```ts
@@ -23,9 +25,11 @@ Call this before connecting your `McpServer` from `@modelcontextprotocol/server`
 
 The service checks ownership and returns `{ summary, details? }` for the account. Both `read_orders` and `open_orders` require `orders:read`. Reuse `ordersFeature(readOrders)` in a larger app. For an existing HTTP service, mount `createMcpHandlerForApp(app, { authenticate })` on a Node route. See the [integration guide](https://github.com/HayatoKanee/wand/blob/main/mini-apps/docs/existing-projects.md).
 
-To install the SDK alone, use `pnpm add ./wand-sdk-0.1.0-beta.7.tgz`. Add `zod@4.6.7` when importing it in your own action schemas.
+To install the SDK alone, use `pnpm add ./wand-sdk-0.1.0-beta.10.tgz`. Add `zod@4.6.7` when importing it in your own action schemas.
 
 ## One app, two ways to interact
+
+Use `wand add design --view model` to connect a rotatable GLB or `wand add draft --view form` for a typed form. These views ship inside the SDK. In an existing Wand app, add `defineModel(...)` or `defineForm(...)` directly to `features`. Both generate a task read for the assistant. Form submission defaults to the view. [Service contracts and examples](https://github.com/HayatoKanee/wand/blob/main/mini-apps/docs/interactions.md)
 
 ```ts
 // src/server/app.ts
@@ -66,6 +70,8 @@ Use the matching `wand` executable and the starter's build scripts. Node 26 or 2
 | `@wand/sdk/dom`                 | Mount a task with `mountTask(root, task)`                                                      |
 | `@wand/sdk/mcp`                 | Register an app on an MCP server or create a Node HTTP handler                                 |
 | `@wand/sdk/summary`             | Turn one authorized read into a text answer and a refreshable view with `defineSummary`        |
+| `@wand/sdk/form`                | Build a saved draft with `defineForm`, `FormService` and `Values`                              |
+| `@wand/sdk/model`               | Use `defineModel` with `ModelSource`, `ModelPickerService` or `ModelEditorService`             |
 | `@wand/sdk/bearer`              | Configure test accounts for the Node adapter                                                   |
 | `@wand/sdk/profile.schema.json` | Validate the structure of an external profile                                                  |
 

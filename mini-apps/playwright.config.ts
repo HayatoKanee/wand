@@ -29,7 +29,9 @@ export default defineConfig({
   testMatch:
     process.env.WAND_TEST_SUITE === "products"
       ? "products.spec.ts"
-      : "lunch.spec.ts",
+      : process.env.WAND_TEST_SUITE === "interactions"
+        ? "interactions.spec.ts"
+        : "lunch.spec.ts",
   workers: 1,
   use: { baseURL, trace: "off" },
   webServer: {

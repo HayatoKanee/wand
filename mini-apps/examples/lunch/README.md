@@ -4,22 +4,23 @@ This TypeScript app has two features. Ask the assistant how much lunch costs, or
 
 ## Install the starter
 
-Use the matching Wand CLI and starter archive from the same build. Verify the SHA-256 entries against the trusted release checksums. The example below uses Apple silicon. On Linux choose `linux-arm64` or `linux-x64`. If you already ran `wand init`, start in the new app directory.
+If you already ran `wand init`, start in the new app directory. Otherwise, from the extracted, verified beta.10 release or CI download, install the CLI and create a new app.
 
 ```sh
-mkdir wand-bin
-tar -xzf wand-macos-arm64-0.1.0-beta.7.tgz -C wand-bin
-export PATH="$PWD/wand-bin:$PATH"
-wand init my-app --starter wand-mini-app-starter-0.1.0-beta.7.tgz
+sh ./install.sh --from-dir .
+export PATH="$HOME/.local/bin:$PATH"
+wand init my-app
 cd my-app
 ```
+
+If you downloaded only the CLI and starter archives, extract the whole CLI archive into a directory on `PATH`. Pass `--starter /path/to/wand-mini-app-starter-0.1.0-beta.10.tgz` to `wand init my-app`.
 
 Use Node 26 LTS (pinned in `.node-version`) or Node 24 and [pnpm 12.8.1](https://pnpm.io/installation) to develop and build. The starter includes the matching SDK, a lockfile and a coding agent skill at `.agents/skills/wand-app/SKILL.md`. A prebuilt CLI needs no Rust toolchain.
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm verify
-wand inspect
+pnpm exec wand inspect
 ```
 
 `pnpm verify` tests the services, checks types, bundles the app and starts a temporary Rust server. It verifies seven MCP tools and two entries, including a rejected edit before selection, a successful change, a replay and a fresh read. The account and database are temporary. `wand inspect --profile` prints only the generated profile.
@@ -28,10 +29,10 @@ wand inspect
 
 ```sh
 pnpm setup
-wand dev
+pnpm dev
 ```
 
-`pnpm setup` creates a local account in `.wand/identities.json` with owner-only access. Configure your host's private bearer credential with the account's token. Keep the token out of prompts, logs and source control. `wand dev` builds once and listens on loopback. Restart it after edits.
+`pnpm setup` creates a local account in `.wand/identities.json` with owner-only access. Configure your host's private bearer credential with the account's token. Keep the token out of prompts, logs and source control. `pnpm dev` runs the project CLI if installed, or the matching `wand` on `PATH`. It builds once and listens on loopback. Restart it after edits.
 
 | Host setting       | Value                               |
 | ------------------ | ----------------------------------- |
@@ -61,8 +62,8 @@ The Rust server executes a bundled TypeScript app with SQLite, UUIDs and bundled
 ## Run a compiled app
 
 ```sh
-wand build
-wand serve .wand/app.wand --identities-file .wand/identities.json
+pnpm build
+pnpm exec wand serve .wand/app.wand --identities-file .wand/identities.json
 ```
 
 Only the native executable, the trusted bundle, configured identities and a writable database path are needed at runtime. The default is `.wand/app.sqlite`. Set `--db` or `WAND_DB` to use another path. Use one serving process with persistent storage.
@@ -70,7 +71,7 @@ Only the native executable, the trusted bundle, configured identities and a writ
 For a container build, extract the **Linux** executable for the target architecture into `vendor/`. The example uses an arm64 Docker host. Set `WAND_IDENTITIES` through your secret store before starting the container. Its JSON array has the same shape as the local identities file. Assign separate, randomly generated 32-byte base64url credentials and only the permissions each actor needs.
 
 ```sh
-tar -xzf ../wand-linux-arm64-0.1.0-beta.7.tgz -C vendor wand
+tar -xzf ../wand-linux-arm64-0.1.0-beta.10.tgz -C vendor wand
 docker build -t wand-mini-app .
 docker run --rm -p 127.0.0.1:3000:3000 --mount source=wand-state,target=/data --env WAND_IDENTITIES wand-mini-app
 ```

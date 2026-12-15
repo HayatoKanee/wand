@@ -51,6 +51,10 @@ export async function createHost(
     input: Record<string, unknown> | undefined,
     reply: CallToolResult,
   ) => void,
+  features: {
+    context?: "text" | "none";
+    message?: (text: string) => boolean;
+  } = {},
 ) {
   const profile = validateProfile(
     await (await fetch(new URL("profile", endpoint))).json(),
@@ -106,7 +110,13 @@ export async function createHost(
       identity,
       {
         serverTools: {},
-        updateModelContext: { structuredContent: {} },
+        ...(features.context !== "none" && {
+          updateModelContext:
+            features.context === "text"
+              ? { text: {} }
+              : { structuredContent: {} },
+        }),
+        ...(features.message && { message: { text: {} } }),
       },
       { hostContext: { toolInfo: { tool } } },
     );
@@ -123,10 +133,18 @@ export async function createHost(
       afterCall?.(name, input, reply);
       return reply;
     };
-    current.onupdatemodelcontext = async ({ structuredContent }) => {
-      if (generation === id) context = structuredContent;
+    current.onupdatemodelcontext = async ({ structuredContent, content }) => {
+      if (generation === id) context = structuredContent ?? content;
       return {};
     };
+    if (features.message) {
+      current.onmessage = async ({ role, content }) => {
+        assert.equal(role, "user");
+        const [message] = content;
+        assert(message?.type === "text");
+        return { isError: !features.message?.(message.text) };
+      };
+    }
     const ready = Promise.withResolvers<void>();
     current.oninitialized = () => {
       void current

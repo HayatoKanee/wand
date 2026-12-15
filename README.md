@@ -18,6 +18,17 @@ The [lunch app](mini-apps/examples/lunch) starts with two reservations. Here is 
 
 Your service checks permissions, owns the saved state and returns the result. A host with no view support can use the text tools.
 
+## Install Wand
+
+Once the [beta.10 release](https://github.com/HayatoKanee/wand/releases) is available, install the native CLI on Apple silicon or Linux x64 or arm64.
+
+```sh
+curl -fsSL https://github.com/HayatoKanee/wand/releases/download/mini-apps-v0.1.0-beta.10/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+For an unreleased build, use the [source instructions below](#try-it-from-source) or [install the downloaded CI files](mini-apps/docs/installation.md). Developers can also [pin the CLI in a project](mini-apps/docs/installation.md#project-local-cli) when the npm package is available.
+
 ## Try it from source
 
 From the repository root, use [Node 26](mini-apps/.node-version) or Node 24, [pnpm 12.8.1](https://pnpm.io/installation) and Rust 1.92 or newer.
@@ -34,6 +45,8 @@ Look for `Verified 7 MCP tools and 2 entries.` The check starts a temporary Rust
 To try the conversation, [connect your host](mini-apps/README.md#connect-a-host). The server exposes an MCP endpoint. The interactive view opens inside the host.
 
 ## Build your app
+
+Choose a [model or form](mini-apps/docs/interactions.md) for an existing product. `wand add design --view model` generates a viewer with two service methods. Add `--mode select` for a third method that saves a part choice or `--mode edit` for a fourth that saves edits. A standalone form uses `wand add draft --view form`. The product owns the data and authorization.
 
 [Get the CLI](mini-apps/README.md#install-the-cli) from a matching build or make it from this checkout.
 
@@ -56,6 +69,8 @@ registerWandApp(server, app, resolveActor)
 The assistant can call `read_orders` for text or `open_orders` for a refreshable view. Both call `readOrders(actor)` and require `orders:read`. Your service checks ownership. The [integration guide](mini-apps/docs/existing-projects.md) covers authentication, server instructions and adding a second feature.
 
 ## Beta
+
+The [deployment check](mini-apps/docs/team-trial.md) covers an authenticated read and a second workflow added in app code. It checks the selected record and an untouched record after reopening.
 
 Wand targets [MCP Apps](https://apps.extensions.modelcontextprotocol.io/api/documents/overview.html). The starter includes DOM and React views. Use the Node adapter when a service needs network access or Node APIs. Read the [runtime limits](mini-apps/crates/wand/README.md) and [deployment guidance](SECURITY.md) before exposing an endpoint.
 

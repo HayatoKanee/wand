@@ -16,6 +16,7 @@ The first release uses the host's sandboxed HTML view and text tools. A future m
 
 | When changing | Start with | First check |
 | --- | --- | --- |
+| Built-in forms and 3D models | [Interaction guide](docs/interactions.md), [shared schemas](packages/wand/src/interaction-schema.ts), [server bindings](packages/wand/src/interaction.ts) and [views](packages/wand/views) | Run SDK tests and `pnpm test:e2e`. Keep the view usable under a scripts-only sandbox. Test a read, a human edit and a separate assistant resuming the result. |
 | Adding Wand to another project | [CLI](crates/wand/src/add.rs), [summary](packages/wand/src/summary.ts), [registration](packages/wand/src/mcp.ts) and [consumer tests](scripts/verify-add.mjs) | Run `cargo test --locked -p wand --test add`, SDK tests and `pnpm test:e2e`. Preserve the caller's routes, tools, instructions and per-request identity. |
 | Manifest fields, entry references or tool schemas | [Profile rules](docs/mini-app-profile.md), [schema source](packages/wand/src/profile.ts) and [app definition](packages/wand/src/app.ts) | Edit the source and fixtures, run `pnpm schema` for a schema change, then `pnpm --filter @wand/sdk test`. |
 | Rust runtime, CLI and compiled app | [Runtime guide](crates/wand/README.md), [engine](crates/wand/src/engine.rs), [TypeScript bridge](packages/wand/src/native.ts) and [bundler](packages/wand/bin/build-app.mjs) | Run `cargo test --workspace --locked` and `pnpm verify`. Inspect the compiled artifact with `target/debug/wand inspect examples/lunch/.wand/app.wand`. |
@@ -23,6 +24,7 @@ The first release uses the host's sandboxed HTML view and text tools. A future m
 | Versioned selection tasks | [Task guide](docs/tasks.md), [shared description](packages/wand/src/task-definition.ts), [server bindings](packages/wand/src/bind-task.ts), [task controller](packages/wand/src/task-controller.ts) and [DOM renderer](packages/wand/src/dom.ts) | Run the SDK tests and the two-window pickup scenario in `pnpm test:e2e`. Keep the shared module free of browser and server imports. |
 | Independent profile validation | [Rust CLI](crates/wand-check/README.md) and [fixtures](packages/wand/fixtures) | Run `cargo test --locked -p wand-check` alongside SDK profile tests. |
 | A product workflow | [Pickup service and actions](examples/lunch/src/pickup), [MYFATE and JJSKIN services](tests/fixtures/products/src/server) | Run `pnpm --filter @wand/lunch test` or `pnpm --filter @wand/products test` for the app you changed. |
+| Installer or CLI delivery | [Native installer](scripts/install.sh.in), [npm launcher](scripts/npm-cli.mjs) and [installer checks](scripts/verify-install.mjs) | Pack with `WAND_CLI_DIR`, then run `pnpm test:install` on Node 26 and 24. See [release instructions](docs/release.md). Use the local registry for tests. |
 | What an external team installs | [Release packer](scripts/pack-beta.mjs) and [clean-consumer tests](scripts/verify-package.mjs) | After SDK archive or starter dependency changes, run `pnpm beta:lock` and review the starter lockfile. `pnpm beta:pack` creates the archives. Run `pnpm test:e2e` to install and exercise a fresh copy. |
 
 ## Product model

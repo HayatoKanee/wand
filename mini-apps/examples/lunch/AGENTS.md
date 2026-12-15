@@ -2,7 +2,7 @@
 
 Start with [the starter guide](README.md). The release includes the `wand-app` skill at `.agents/skills/wand-app/SKILL.md`. In a source checkout, use the skill and commands at the framework workspace root two levels up.
 
-Use the matching `wand` executable on PATH, Node 26 or 24 and the pnpm version in `package.json`. In a standalone app run `pnpm install --frozen-lockfile --ignore-scripts`, `pnpm verify` and `wand inspect` before creating credentials. For local interactive work use `pnpm setup` and `wand dev`. In a framework checkout run `pnpm verify`, `pnpm setup` and `pnpm dev` at the workspace root. Never print the token in `.wand/identities.json`, send it to a model or commit it.
+Use the project CLI through `pnpm exec wand` or a matching `wand` on PATH, Node 26 or 24 and the pnpm version in `package.json`. In a standalone app run `pnpm install --frozen-lockfile --ignore-scripts`, `pnpm verify` and `pnpm exec wand inspect` before creating credentials. For local interactive work use `pnpm setup` and `pnpm dev`. In a framework checkout run `pnpm verify`, `pnpm setup` and `pnpm dev` at the workspace root. Never print the token in `.wand/identities.json`, send it to a model or commit it.
 
 ## Add a workflow
 

@@ -1,4 +1,4 @@
-import { connectTask, type ViewState } from "./task-controller.js";
+import { connectTask, taskStatus, type ViewState } from "./task-controller.js";
 import { mcpViewHost } from "./mcp-view.js";
 import type {
   SelectControl,
@@ -76,8 +76,9 @@ export function mountTask<State extends TaskState, Actions extends TaskActions>(
   footer.append(status, refresh);
   const reference = element("details");
   const id = element("code");
+  const revision = element("p");
   reference.hidden = true;
-  reference.append(element("summary", "Task reference"), id);
+  reference.append(element("summary", "Task reference"), id, revision);
   main.append(element("h1", task.title), choices, error, footer, reference);
   root.replaceChildren(main);
 
@@ -102,13 +103,8 @@ export function mountTask<State extends TaskState, Actions extends TaskActions>(
     };
   }
 
-  function draw({
-    snapshot,
-    error: message,
-    pending,
-    enabled,
-    canRefresh,
-  }: ViewState) {
+  function draw(state: ViewState) {
+    const { snapshot, error: message, pending, enabled, canRefresh } = state;
     if (pending || snapshot !== previous) restoreFocus ??= rememberFocus();
     choices.disabled = !enabled;
     refresh.disabled = !canRefresh;
@@ -126,14 +122,11 @@ export function mountTask<State extends TaskState, Actions extends TaskActions>(
       );
       if (snapshot.taskId) {
         id.textContent = snapshot.taskId;
+        revision.textContent = `Revision ${snapshot.revision}`;
         reference.hidden = false;
       }
     }
-    status.textContent = snapshot
-      ? `Saved revision ${snapshot.revision}`
-      : message
-        ? ""
-        : "Opening…";
+    status.textContent = taskStatus(state);
     if (!pending && restoreFocus) {
       if (enabled && document.activeElement === document.body) restoreFocus();
       restoreFocus = undefined;

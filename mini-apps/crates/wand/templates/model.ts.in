@@ -1,0 +1,25 @@
+import { defineApp } from "@wand/sdk";
+import { defineModel, type ModelSource } from "@wand/sdk/model";
+
+// Authorize both reads. Return { taskId, revision, summary } from read and
+// base64 GLB bytes for the same task and revision from load.
+export function {{camel}}Feature(service: ModelSource) {
+  return defineModel({
+    name: "{{key}}",
+    title: "{{title}}",
+    permission: "{{key}}:read",
+    read: (actor, input) => service.read(actor, input),
+    load: (actor, input) => service.load(actor, input),
+  });
+}
+
+export function create{{pascal}}App(service: ModelSource) {
+  return defineApp({
+    id: "app.{{slug}}",
+    title: "{{title}}",
+    version: "1.0.0",
+    instructions:
+      "Call open_{{key}} once for visual inspection. Explain how to rotate the model and wait. Use read_{{key}} for questions about the saved task.",
+    features: [{{camel}}Feature(service)],
+  });
+}

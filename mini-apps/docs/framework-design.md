@@ -16,6 +16,18 @@ The [browser test](../tests/lunch.spec.ts) opens two tasks on the same account. 
 
 A host can pass the task reference to the assistant for the next turn. A person can also see the ID under **Task reference**. A host with several open views still has to decide [which task the person meant](https://github.com/modelcontextprotocol/ext-apps/issues/558). If that choice is unclear, ask before editing.
 
+## Showing work from a headless tool
+
+[`defineModel` and `defineForm`](interactions.md) package the common controls. The app supplies the geometry, field rules and authenticated callbacks. The host supplies the conversation. A view can request an explanation after an explicit click when the host supports chat messages.
+
+A [3D engine such as Sculta](https://github.com/wrong-nebula/sculta) can render an image or export a GLB. A still image may be enough to answer “What did you make?” If the next step is “Make this part thinner,” give the person a way to point at the model.
+
+1. Open a task with a small result the assistant can read. The view requests the geometry for that revision and lets the person rotate it locally.
+2. Save a stable part ID and the revision on the service when the person clicks. Pass the task reference to the host. The assistant reads the current selection and dimensions before proposing a change.
+3. Apply a typed edit to the selected part of the draft. The service checks the actor, part and revision, records the result under the operation ID, and returns the new dimensions. The view loads the new revision. A text client can read the same result.
+
+Test the exported model. If a lamp base goes from 18 mm to 9 mm, check the new thickness, the face that should stay fixed and every untouched part. Reopen the design and replay the edit. The base should still be 9 mm thick.
+
 ## Integrating with an existing product
 
 A product can own its MCP transport, identity provider and deployment. [`registerWandApp`](../packages/wand/src/mcp.ts) registers a complete app on that server before it connects. The product supplies a resolver for the current actor. The HTTP handler uses the same registrations after authenticating each request. This keeps schemas, view resources and permission checks consistent across the two Node paths.

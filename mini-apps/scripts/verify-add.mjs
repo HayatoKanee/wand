@@ -171,12 +171,38 @@ export async function verifyAdd(release, binary, dir, pnpm) {
   const lock = await readFile(join(project, "pnpm-lock.yaml"));
   assert.match(add("orders"), /Keep/);
   add("returns");
+  assert.match(
+    add("design", "--view", "model"),
+    /createDesignApp\(designService\)/,
+  );
+  assert.match(
+    add("picker", "--view", "model", "--mode", "select"),
+    /read, load and select \(3 methods\)/,
+  );
+  assert(!(await readdir(project)).includes(".agents"));
+  assert.match(
+    add("editor", "--view", "model", "--mode", "edit", "--skill"),
+    /read, load, select and save \(4 methods\)/,
+  );
+  for (const file of ["SKILL.md", "agents/openai.yaml"]) {
+    const path = ".agents/skills/wand-app/" + file;
+    assert.equal(
+      await readFile(join(project, path), "utf8"),
+      await readFile(new URL("../" + path, import.meta.url), "utf8"),
+    );
+  }
+  assert.match(add("form", "--view", "form"), /createFormApp\(formService\)/);
   assert.equal(await readFile(pkg, "utf8"), saved);
   assert.deepEqual(await readFile(join(project, "pnpm-lock.yaml")), lock);
   assert.equal(await readFile(source, "utf8"), "export const version = 1;\n");
   execFileSync(
     process.execPath,
-    ["--test", "test/wand/orders.test.mjs", "test/wand/returns.test.mjs"],
+    [
+      "--test",
+      ...["orders", "returns", "design", "picker", "editor", "form"].map(
+        (name) => `test/wand/${name}.test.mjs`,
+      ),
+    ],
     { cwd: project, stdio: "inherit" },
   );
   const entry = join(project, "src/connect.ts");
@@ -194,6 +220,10 @@ export async function verifyAdd(release, binary, dir, pnpm) {
     "--module",
     "NodeNext",
     "--allowImportingTsExtensions",
+    join(project, "src/wand/design.ts"),
+    join(project, "src/wand/picker.ts"),
+    join(project, "src/wand/editor.ts"),
+    join(project, "src/wand/form.ts"),
     entry,
   ]);
   const product = await import(pathToFileURL(entry).href);

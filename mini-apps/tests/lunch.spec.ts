@@ -51,7 +51,7 @@ test("a pickup retry recovers the original selection after a lost reply", async 
     await expect(host.frame.getByRole("alert")).toBeHidden();
     expect(attempts).toHaveLength(2);
     expect(attempts[1]).toEqual(attempts[0]);
-    await host.frame.getByText("Task reference").click();
+    await host.frame.getByText("Task reference", { exact: true }).click();
     const taskId = await host.frame.locator("details code").innerText();
     const result = await client.callTool({
       name: "read_pickups",

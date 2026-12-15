@@ -1,6 +1,6 @@
 # Wand
 
-**Ship your app as part of the agent.** Wand is a framework for building MCP Apps in TypeScript. A person and an assistant can take turns on a task inside the same conversation. Run the app with Wand's Rust server or register it on a server you already run.
+**Build MCP Apps in TypeScript.** A person chooses an item in chat. The assistant reads the saved choice and continues the same task. Run the app with Wand's Rust server or register it on a server you already run.
 
 | What the person says or does | What happens                                                                                                 |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -10,6 +10,8 @@
 | “Move that one to 1 pm.”     | The assistant reads the saved selection and requests the change. Rice moves to 13:00. Noodles stay at 11:30. |
 
 The developer decides which actions a person, the assistant or both can use. The assistant can choose between answering, asking a question and opening the controls. The product service checks permission, ownership and the current selection on every change.
+
+[Verify a second workflow](docs/team-trial.md) · [Add to an existing service](docs/existing-projects.md) · [Choose a model or form](docs/interactions.md)
 
 ## Run it
 
@@ -25,7 +27,19 @@ target/debug/wand inspect examples/lunch/.wand/app.wand
 
 ## Install the CLI
 
-**From source** · After `pnpm verify`, run these commands in `mini-apps/`. The CLI looks for a matching SDK and starter beside its executable.
+The installer supports Apple silicon and Linux x64 or arm64. The native executable serves compiled apps without Node. To author an app, use Node 26 or 24 and pnpm 12.8.1.
+
+**Native install** · Once the [beta.10 prerelease](https://github.com/HayatoKanee/wand/releases) is available, run
+
+```sh
+curl -fsSL https://github.com/HayatoKanee/wand/releases/download/mini-apps-v0.1.0-beta.10/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+wand --version
+```
+
+The script checks the platform archive and starter against embedded hashes before switching the `wand` command. It leaves your shell configuration alone. To inspect the script first or install a downloaded CI build, follow the [installation guide](docs/installation.md).
+
+**From source** · After `pnpm verify`, run these commands in `mini-apps/` to work without a published release.
 
 ```sh
 pnpm beta:pack .wand/bin
@@ -34,7 +48,7 @@ export PATH="$PWD/.wand/bin:$PATH"
 wand --version
 ```
 
-**From a packaged build** · When a [GitHub prerelease](https://github.com/HayatoKanee/wand/releases) is available, download the CLI for your platform, `SHA256SUMS` and, for a new project, the matching starter. Check the downloads against the release checksums. Extract the entire CLI archive into its own directory on your `PATH`. Keep the SDK tarball there. Put the starter beside the executable or pass its path to `wand init --starter`. The [Apple silicon example](examples/lunch/README.md#install-the-starter) also works with the corresponding Linux arm64 or x64 archive.
+**Project-local CLI** · The [npm path](docs/installation.md#project-local-cli) uses the same native executable and pins its exact version in a new app. Use it only after the release notes confirm the npm package.
 
 ### New app
 
@@ -87,6 +101,18 @@ For an app created with `wand init`, follow the [standalone instructions](exampl
 
 ## What an app author writes
 
+Choose the smallest interaction the person needs. For a model, run one of these commands in the existing product package.
+
+| Person can          | Generate                                     | Methods to supply                |
+| ------------------- | -------------------------------------------- | -------------------------------- |
+| Inspect and rotate  | `wand add design --view model`               | `read`, `load`                   |
+| Also pick a part    | `wand add design --view model --mode select` | `read`, `load`, `select`         |
+| Also edit that part | `wand add design --view model --mode edit`   | `read`, `load`, `select`, `save` |
+
+For a standalone form use `wand add draft --view form` with `read` and `save`. Wand generates the view binding and a test. Your service owns authentication, storage and business rules. The submit tool is marked app-only by default. Set `visibility: "both"` if the assistant may also submit. [Compare the generated code and see how to upgrade a viewer](docs/interactions.md)
+
+Add `--skill` to include the optional [coding agent guide](.agents/skills/wand-app/SKILL.md). Existing project instructions stay in place. A connected assistant learns the app's capabilities from MCP.
+
 ```ts
 // src/server/app.ts
 import { defineApp } from "@wand/sdk";
@@ -121,7 +147,13 @@ The native runtime embeds QuickJS and exposes SQLite, UUIDs and bundled views. U
 
 ## Upgrading
 
-From beta.6, extract the entire CLI archive and run `wand add orders --sdk /path/to/wand-sdk-0.1.0-beta.7.tgz` to upgrade an existing package and add a feature. You can also update the SDK alone. Existing app definitions and HTTP handlers keep their signatures. Profile 0.1 and stored data are unchanged.
+From beta.9, update the CLI and SDK together for the new model modes. The original `--view model` still creates a viewer. Keep edited files and [add the selection or edit bindings](docs/interactions.md#let-the-person-point-then-let-either-participant-edit) by hand. The CLI refuses to replace a different module or test. Rebuild the app to get the new feedback and conflict recovery. Existing tool names, profile 0.1 and saved data are unchanged.
+
+From beta.8, update the CLI, SDK archive and lockfile together to use the new `--view` options. Existing `wand add` commands still generate summaries. The new views use profile 0.1 and add no database migrations.
+
+From beta.7, use the new installer or keep the matching SDK and starter beside the executable. `wand init` now ignores archives in the current directory. Pass `--starter FILE` to select a different trusted archive. Existing projects can keep the native CLI on `PATH`. Profile 0.1 and saved data are unchanged.
+
+From beta.6, extract the entire CLI archive and run `wand add orders --sdk /path/to/wand-sdk-0.1.0-beta.10.tgz` to upgrade an existing package and add a feature. You can also update the SDK alone. Existing app definitions and HTTP handlers keep their signatures. Profile 0.1 and stored data are unchanged.
 
 From beta.5, update the SDK archive and lockfile. Existing Node apps can keep the HTTP adapter. For the native starter, switch to a default app factory and follow the [identity and database migration](examples/lunch/README.md#upgrade-from-beta5). Rebuild both views and server. Profile 0.1 is unchanged. The lunch app adds dedicated `read_cart` and `read_pickups` tools.
 
@@ -140,7 +172,7 @@ pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-The [browser suite](tests/lunch.spec.ts) installs a clean consumer and exercises both the Rust server and the Next.js adapter. The [local model check](docs/agent-test.md) uses real model tool calls and a browser. It runs only on request. [Release checks](docs/release.md) also deploy a minimal Linux container, add a workflow and check receipts after restart.
+Run `pnpm test:install` against a [build with native archives](docs/release.md#build-release-archives) when changing how developers install Wand. The [browser suite](tests/lunch.spec.ts) installs a clean consumer and exercises both the Rust server and the Next.js adapter. The [local model check](docs/agent-test.md) uses real model tool calls and a browser. It runs only on request. [Release checks](docs/release.md) also deploy a minimal Linux container, add a workflow and check receipts after restart.
 
 Run `pnpm schema` after a schema change. Run `pnpm beta:lock` and review the starter lockfile when the SDK archive or starter dependencies change.
 

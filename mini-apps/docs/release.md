@@ -1,6 +1,6 @@
 # Verify a Wand beta
 
-The complete GitHub candidate contains a TypeScript SDK, a standalone starter, native CLIs for Linux x64, Linux arm64 and macOS arm64, and `SHA256SUMS`. The starter vendors the exact SDK archive. CI checks the same app archives on Node 26 and 24. Node and pnpm build the app. The final image runs the native executable and the app bundle.
+The complete GitHub candidate contains a TypeScript SDK, a standalone starter, three native CLI archives, `install.sh`, four npm tarballs and `SHA256SUMS`. The three platforms are Linux x64, Linux arm64 and macOS arm64. The starter vendors the exact SDK archive. CI checks the same app archives on Node 26 and 24. Node and pnpm build the app. The final image runs the native executable and the app bundle.
 
 ## Build release archives
 
@@ -26,6 +26,7 @@ Supply `wand-cli-<platform>/wand` for each platform under `WAND_CLI_DIR`. Locall
 out=$(mktemp -d)
 WAND_CLI_DIR="$PWD/.wand/cli" pnpm beta:pack "$out"
 (cd "$out" && sha256sum --check SHA256SUMS)
+WAND_TEST_RELEASE_DIR="$out" pnpm test:install
 WAND_BINARY="$dir/wand" WAND_TEST_RELEASE_DIR="$out" pnpm test:e2e
 WAND_TEST_RELEASE_DIR="$out" node scripts/test-container.mjs
 ```
@@ -51,6 +52,14 @@ Each CLI archive includes the executable, license and matching SDK tarball. Extr
 
 After changing SDK contents, starter dependencies or pnpm, run `pnpm beta:lock` and review the [starter lockfile](../scripts/starter/pnpm-lock.yaml). Normal packaging checks the embedded SDK integrity and uses a frozen lockfile. The browser suite verifies downloaded checksums, repacks and compares the uncompressed tar streams byte for byte. This allows zlib implementations to compress identical data differently.
 
+## Verify both install paths
+
+Run `pnpm test:install` with archives for the current machine. The test installs to a temporary directory, follows the symlink to the SDK and starter, retries the install and checks that damaged downloads leave the current command intact. A stand-in for curl checks the exact versioned URLs. Each installer embeds the digests of its matching CLI archives and starter. Distribute the installer from the same reviewed revision as the archives.
+
+For `npx`, a loopback registry serves only the candidate Wand packages. The test checks which platform npm downloaded, installs a new app, discards the npx cache, reinstalls from the lockfile and runs `pnpm verify`. It also adds a feature to an existing package. Ordinary dependencies still come from the developer's package registry or cache.
+
+CI runs `npm publish --dry-run --offline` on the tarballs. The GitHub prerelease attaches them as files. Before enabling registry publication, confirm ownership of the scope and configure [trusted publishing](https://docs.npmjs.com/trusted-publishers/) for each package in a protected release job. Publish the three platform packages first and the launcher last, all at the same exact version under `beta`. Verify the public commands in the [installation guide](installation.md) from a clean machine before advertising either channel.
+
 ## Try another host
 
 Connect a compatible host to the authenticated starter endpoint with a disposable account. Record the exact revision, host version and which context updates it supports. Use a new database each time.
@@ -70,4 +79,4 @@ A separate [model test](agent-test.md) exercises the structured context path wit
 
 An independent maintainer reviews the exact PR revision. CI on the merged revision verifies the archives and checks the approval of that PR head before publishing an opt-in prerelease. A passing PR build creates test artifacts only.
 
-For the public beta trial, an outside team must deploy its first workflow and then add a second authenticated workflow entirely in app code. Record time to a passing test and any framework edits. Verify a supported AI host before claiming stable support.
+For the [public beta trial](team-trial.md), an outside team must deploy its first workflow and then add a second authenticated workflow entirely in app code. Record both deployed revisions, app changes, time to a passing test, any framework edits and the reopened results for both items. Keep local container checks and independent adoption separate. Verify a supported AI host before claiming stable support.

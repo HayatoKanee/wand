@@ -90,6 +90,57 @@ fn dry_run_and_offline_generation_do_not_modify_the_product() {
 }
 
 #[test]
+fn built_in_views_generate_a_service_boundary_and_never_replace_another_view() {
+    let project = Project::new(r#"{"type":"module"}"#);
+    let root = &project.0;
+    for (name, view, factory) in [
+        ("draft", "form", "defineForm"),
+        ("lamp", "model", "defineModel"),
+    ] {
+        let args = [name, "--view", view, "--no-install"];
+        for _ in 0..2 {
+            let result = project.add(&args);
+            assert!(result.status.success(), "{result:?}");
+        }
+        let path = root.join(format!("wand/{name}.ts"));
+        let source = fs::read_to_string(&path).unwrap();
+        assert!(source.contains(factory));
+        assert!(!source.contains("{{"));
+        assert!(root.join(format!("test/wand/{name}.test.mjs")).is_file());
+        project.rejected(&[name, "--no-install"], "refusing to overwrite");
+        assert_eq!(fs::read_to_string(path).unwrap(), source);
+    }
+    assert!(!root.join("widget").exists());
+}
+
+#[test]
+fn missing_view_exports_fail_before_creating_files() {
+    let project = Project::new(r#"{"dependencies":{"@wand/sdk":"workspace:*"}}"#);
+    let existing = project.0.join("node_modules/@wand/sdk");
+    fs::create_dir_all(&existing).unwrap();
+    fs::write(
+        existing.join("package.json"),
+        r#"{"exports":{"./summary":"./summary.js"}}"#,
+    )
+    .unwrap();
+    project.rejected(&["lamp", "--view", "model"], "./model");
+    let archive = project.sdk(env!("CARGO_PKG_VERSION"));
+    project.rejected(
+        &[
+            "draft",
+            "--view",
+            "form",
+            "--sdk",
+            archive.to_str().unwrap(),
+        ],
+        "./form",
+    );
+    for entry in ["wand", "test", "vendor"] {
+        assert!(!project.0.join(entry).exists());
+    }
+}
+
+#[test]
 fn default_feature_is_esm_in_a_commonjs_package() {
     let project = Project::new(r#"{"type":"commonjs","dependencies":{"@wand/sdk":"workspace:*"}}"#);
     let result = project.add(&[]);
@@ -203,6 +254,15 @@ fn older_sdk_requires_an_explicit_upgrade_or_manual_install() {
     fs::create_dir_all(&sdk).unwrap();
     fs::write(sdk.join("package.json"), r#"{"exports":{}}"#).unwrap();
     project.rejected(&["orders"], "Use --sdk");
+    fs::write(
+        sdk.join("package.json"),
+        r#"{"version":"0.1.0-beta.9","exports":{"./model":"./model.js"}}"#,
+    )
+    .unwrap();
+    project.rejected(
+        &["lamp", "--view", "model", "--mode", "edit"],
+        "matching SDK",
+    );
     assert!(!project.0.join("wand").exists());
     assert!(project.add(&["orders", "--no-install"]).status.success());
 }
@@ -216,4 +276,79 @@ fn refuses_a_symlinked_output_directory() {
     project.rejected(&["orders", "--no-install"], "symlink");
     assert!(!other.0.join("orders.mts").exists());
     assert!(!project.0.join("test").exists());
+}
+#[test]
+fn model_modes_and_author_guidance_are_explicit_and_do_not_replace_user_files() {
+    for (mode, select, edit) in [
+        ("view", false, false),
+        ("select", true, false),
+        ("edit", true, true),
+    ] {
+        let project = Project::new(r#"{"type":"module"}"#);
+        let args = [
+            "sample-lamp",
+            "--view",
+            "model",
+            "--mode",
+            mode,
+            "--no-install",
+        ];
+        let result = project.add(&args);
+        assert!(result.status.success(), "{result:?}");
+        let stdout = String::from_utf8_lossy(&result.stdout);
+        assert!(stdout.contains("--skill") && stdout.contains("read") && stdout.contains("load"));
+        let source = fs::read_to_string(project.0.join("wand/sample-lamp.ts")).unwrap();
+        assert_eq!(source.contains("service.select("), select);
+        assert_eq!(source.contains("service.save("), edit);
+        assert_eq!(source.contains("visibility: \"app\""), edit);
+        assert!(!source.contains("{{"));
+        assert!(!project.0.join(".agents").exists());
+        if mode == "view" {
+            assert!(
+                project
+                    .add(&["sample-lamp", "--view", "model", "--no-install"])
+                    .status
+                    .success()
+            );
+        }
+    }
+    let project = Project::new("{}");
+    let skill = project.0.join(".agents/skills/wand-app/SKILL.md");
+    project.rejected(
+        &["draft", "--view", "form", "--mode", "edit", "--no-install"],
+        "--view model",
+    );
+    project.rejected(
+        &[
+            &"x".repeat(58),
+            "--view",
+            "model",
+            "--mode",
+            "select",
+            "--no-install",
+        ],
+        "57",
+    );
+    assert!(!project.0.join("wand").exists());
+    let args = ["guide", "--no-install", "--skill"];
+    assert!(
+        project
+            .add(&["guide", "--skill", "--dry-run", "--no-install"])
+            .status
+            .success()
+    );
+    assert!(!skill.exists());
+    assert!(project.add(&args).status.success());
+    assert_eq!(
+        fs::read_to_string(&skill).unwrap(),
+        include_str!("../../../.agents/skills/wand-app/SKILL.md")
+    );
+    assert!(skill.with_file_name("agents").join("openai.yaml").is_file());
+    fs::write(&skill, "Product instructions").unwrap();
+    project.rejected(
+        &["second", "--skill", "--no-install"],
+        "refusing to overwrite",
+    );
+    assert_eq!(fs::read_to_string(&skill).unwrap(), "Product instructions");
+    assert!(!project.0.join("wand/second.mts").exists());
 }

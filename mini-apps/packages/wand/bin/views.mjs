@@ -3,9 +3,9 @@ import { basename, dirname, resolve } from "node:path";
 import { build } from "vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
 
-export async function buildViews() {
+export async function buildViews({ allowEmpty = false } = {}) {
   const sources = globSync(["widget/index.html", "widget/*/index.html"]).sort();
-  if (!sources.length)
+  if (!sources.length && !allowEmpty)
     throw new Error("Add a view at widget/<name>/index.html before building.");
 
   const views = new Map();

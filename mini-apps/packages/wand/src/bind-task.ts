@@ -25,7 +25,10 @@ export function bindTask<
     title: string;
     readHtml(): string | Promise<string>;
     summarize(state: z.output<State>): string;
-    open: Handler<State, z.output<typeof taskResume>>;
+    open: Handler<State, z.output<typeof taskResume>> & {
+      /** Explain how to use the view once, without repeating it on reads. */
+      summarize?(state: z.output<State>): string;
+    };
     actions: {
       [K in keyof Actions]: Handler<State, z.output<Actions[K]>> & {
         approval?: "none" | "required";
@@ -53,6 +56,7 @@ export function bindTask<
   const open = defineAction({
     ...server.open,
     ...common,
+    summarize: server.open.summarize ?? server.summarize,
     input: scoped ? taskResume : z.strictObject({}),
     run: checked(server.open),
     effect: "read",

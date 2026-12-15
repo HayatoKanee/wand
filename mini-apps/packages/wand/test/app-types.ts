@@ -1,4 +1,10 @@
 import { defineSummary } from "../dist/summary.js";
+import { defineForm } from "../dist/form.js";
+import {
+  defineModel,
+  type ModelEditorService,
+  type ModelPickerService,
+} from "../dist/model.js";
 import { registerWandApp } from "../dist/mcp.js";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { bindTask, defineAction, defineApp } from "../dist/index.js";
@@ -16,6 +22,20 @@ const open = defineAction({
 });
 
 const revision = z.int().nonnegative();
+declare const editor: ModelEditorService<{
+  size: { type: "number"; label: string };
+}>;
+declare const picker: ModelPickerService;
+declare const picked: Parameters<typeof picker.select>[1];
+declare const actor: Parameters<typeof editor.read>[0];
+editor.save(actor, { ...picked, values: { size: 9 } });
+// @ts-expect-error The save method requires numeric values inferred from the fields.
+editor.save(actor, { ...picked, values: { size: "9" } });
+// @ts-expect-error A part selection cannot edit geometry.
+picker.save(actor, { ...picked, values: { size: 9 } });
+// @ts-expect-error Choosing an item requires the part as well as the task reference.
+picker.select(actor, { taskId: "id", revision: 1, operationId: "op" });
+
 const task = defineTask({
   name: "delivery",
   title: "Delivery window",
@@ -112,6 +132,92 @@ const draft = {
   entries: { draft: entry },
 } as const;
 const identity = { id: "example.draft", title: "Draft", version: "0.1.0" };
+const record = { taskId: crypto.randomUUID(), revision: 1, summary: "A draft" };
+const model = defineModel({
+  name: "part",
+  title: "Inspect part",
+  permission: "parts:read",
+  read: () => record,
+  load: (_actor, { revision }) => String(revision),
+});
+const preferences = defineForm({
+  name: "preferences",
+  title: "Preferences",
+  permission: "prefs:read",
+  fields: {
+    label: { type: "text", label: "Label" },
+    size: { type: "number", label: "Size" },
+    finish: { type: "select", label: "Finish", options: ["satin", "matte"] },
+    enabled: { type: "checkbox", label: "Enabled" },
+  },
+  read: () => ({
+    ...record,
+    values: { label: "Lamp", size: 2, finish: "satin" as const, enabled: true },
+  }),
+  submit: {
+    permission: "prefs:write",
+    run: (_actor, { values, operationId }) => {
+      const surface: "satin" | "matte" = values.finish;
+      values.size.toFixed(1);
+      values.label.toLowerCase();
+      // @ts-expect-error Checkboxes have boolean values.
+      values.enabled.toLowerCase();
+      // @ts-expect-error Field names come from this form.
+      void values.color;
+      return { ...record, summary: surface + operationId, values };
+    },
+  },
+});
+defineApp({ ...identity, features: [model, preferences] });
+const openModel: "open_part" = model.entries.part.launch;
+const readPreferences: "read_preferences" =
+  preferences.entries.preferences.resume;
+void openModel;
+void readPreferences;
+// @ts-expect-error A read-only model has no edit tools.
+void model.actions.save_part;
+// @ts-expect-error The feature key is part of the tool name.
+void preferences.actions.save_preference;
+defineModel({
+  name: "lamp",
+  title: "Lamp",
+  permission: "design:read",
+  load: () => "",
+  read: () => ({ ...record, selectedPart: null, values: null }),
+  select: {
+    permission: "design:pick",
+    run: (_actor, { part }) => ({
+      ...record,
+      selectedPart: part,
+      values: { size: 2 },
+    }),
+  },
+  form: {
+    fields: { size: { type: "number", label: "Height" } },
+    submit: {
+      permission: "design:edit",
+      visibility: "both",
+      run: (_actor, { part, values }) => {
+        values.size.toFixed();
+        // @ts-expect-error Only the declared form values are accepted.
+        values.size.trim();
+        return { ...record, selectedPart: part, values };
+      },
+    },
+  },
+});
+defineForm({
+  name: "draft",
+  title: "Draft",
+  permission: "read",
+  fields: { size: { type: "number", label: "Size" } },
+  // @ts-expect-error Saved field values must match the declared field types.
+  read: () => ({ ...record, values: { size: "one" } }),
+  submit: {
+    permission: "write",
+    run: (_actor, { values }) => ({ ...record, values }),
+  },
+});
 defineApp({ ...identity, features: [draft] });
 defineApp({
   ...identity,

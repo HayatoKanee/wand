@@ -6,13 +6,9 @@ Use `wand add` inside the TypeScript package that owns the service or routes. Fo
 
 ## Generate one feature
 
-Use Node 26 or 24. If you [built the CLI from source](../README.md#install-the-cli) and put it on your `PATH` with its SDK, skip the archive step. Otherwise, extract the **whole** trusted CLI archive for your platform. Keep the SDK tarball beside `wand`. For example, on Apple silicon, after verifying the release checksums, run these commands from the download directory.
+The default is a read-only summary. For a 3D model, `--view model` starts with inspection. Add `--mode select` to save a part choice or `--mode edit` for a form on the selected part. Use `--view form` for a standalone draft. [Compare methods, generated files and handoff behavior](interactions.md)
 
-```sh
-mkdir wand-bin
-tar -xzf wand-macos-arm64-0.1.0-beta.7.tgz -C wand-bin
-export PATH="$PWD/wand-bin:$PATH"
-```
+Use Node 26 or 24. [Install Wand](installation.md) once or [build from source](../README.md#install-the-cli). Keep the matching SDK archive beside the executable. For a project with a local CLI, replace `wand` with `pnpm exec wand`.
 
 Run the following commands in the existing package.
 
@@ -21,6 +17,8 @@ wand add orders --dry-run
 wand add orders
 node --test test/wand/orders.test.mjs
 ```
+
+To work with a coding assistant, include `--skill` on the dry run and the actual command. It adds the matching `.agents/skills/wand-app/SKILL.md` and its metadata. Review any existing custom skill first. A conflict stops generation before files are written. The skill is optional for authors. The deployed app works through MCP.
 
 The command generates `src/wand/orders.ts` and a test with a synthetic account. Without `src/` the module goes in `wand/`. Packages without `"type": "module"` get an ES module named `orders.mts`. Follow your project's import conventions. The snippets below use `.js` for TypeScript compiled with NodeNext. Use `.ts` or `.mts` when running the source directly with Node.
 
@@ -113,6 +111,6 @@ Check the result with two test accounts. Open orders for the first, change the p
 
 - `wand add` defaults to `status`. `wand add order-status --dir apps/shop` creates `order-status` files and the `read_order_status` and `open_order_status` tools.
 - `--dry-run` shows the file and dependency plan without writing files or invoking the package manager. Repeating the command keeps identical files. Edited files block generation before the first write.
-- Wand keeps an existing SDK declaration by default. To install or upgrade from a specific build, pass `--sdk /path/to/wand-sdk-0.1.0-beta.7.tgz`. Use only trusted archives. The CLI checks the package name, version and summary export.
+- Wand keeps an existing SDK declaration by default. To install or upgrade from a specific build, pass `--sdk /path/to/wand-sdk-0.1.0-beta.10.tgz`. Use only trusted archives. The CLI checks the package name, version, MCP export and requested view export.
 - For a new dependency, the CLI copies the archive to `vendor/` and invokes pnpm or npm with lifecycle scripts disabled. It checks the package manager declaration, lockfiles and enclosing workspace. An unmarked standalone package defaults to pnpm. Review the manifest and lockfile changes. Include the referenced archive in your build inputs. If installation fails, the generated files remain available for a manual install.
 - With another package manager, run `wand add orders --no-install` and install the staged SDK using your project's dependency policy. A source-built CLI without a nearby SDK can generate just the module and test this way.

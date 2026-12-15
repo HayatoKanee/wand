@@ -1,7 +1,7 @@
-import { createTaskSession, type RenderableTask } from "./task-session.js";
+import { createViewSession, type RenderableTask } from "./task-session.js";
 import type { SelectControl } from "./task-definition.js";
 
-type Session = ReturnType<typeof createTaskSession>;
+type Session = ReturnType<typeof createViewSession>;
 type Snapshot = NonNullable<ReturnType<Session["accept"]>>;
 type Command = ReturnType<Session["choose"]>;
 export type TaskResponse = { value: unknown } | { error: string };
@@ -13,16 +13,31 @@ export interface TaskHost {
     stop(): void;
   }): Promise<void>;
   call(command: Command): Promise<TaskResponse>;
-  share?(taskId: string, revision: number): Promise<void>;
+  /** Return false if the host cannot carry this reference to the next turn. */
+  share?(taskId: string, revision: number): Promise<boolean | void>;
   close(): Promise<void>;
 }
 
 export interface ViewState {
   snapshot?: Snapshot;
   error: string;
+  status: string;
+  needsReference: boolean;
   pending: boolean;
   enabled: boolean;
   canRefresh: boolean;
+}
+
+export function taskStatus(state: ViewState, feedback = state.status) {
+  if (state.error) return "";
+  if (!state.snapshot) return "Opening…";
+  if (state.pending) return state.status;
+  return [
+    feedback,
+    state.needsReference && "Use the task reference to continue in chat.",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** One session per mount. The host can also send results from another caller. */
@@ -36,12 +51,17 @@ export function connectTask(
   let phase: "connecting" | "ready" | "calling" | "stopped" | "disposed" =
     "connecting";
   let error = "";
+  let status = "";
+  let pending = "";
+  let needsReference = false;
 
   function update() {
     const enabled = phase === "ready";
     render({
       snapshot,
       error,
+      status: error || phase === "stopped" ? "" : pending || status,
+      needsReference,
       pending: phase === "calling",
       enabled,
       canRefresh: enabled && !!session?.canResume,
@@ -54,7 +74,27 @@ export function connectTask(
     update();
   }
 
-  function receive(result: TaskResponse) {
+  async function share(current: Snapshot) {
+    if (!current.taskId) return;
+    try {
+      if (
+        host.share &&
+        (await host.share(current.taskId, current.revision)) !== false
+      )
+        return;
+    } catch {
+      // A host hint is optional. The saved result remains authoritative.
+    }
+    if (current !== snapshot || phase === "stopped" || phase === "disposed")
+      return;
+    needsReference = true;
+    update();
+  }
+
+  function receive(
+    result: TaskResponse,
+    source: "host" | "refresh" | "change" = "host",
+  ) {
     if (phase === "stopped" || phase === "disposed") return;
     if ("error" in result) {
       error = result.error;
@@ -63,10 +103,19 @@ export function connectTask(
     }
     try {
       // Some hosts deliver a launch result without a preceding input event.
-      session ??= createTaskSession(task);
+      session ??= createViewSession(task);
       const next = session.accept(result.value);
       if (!next) return;
+      status =
+        source === "refresh"
+          ? "Showing saved values."
+          : source === "change"
+            ? "Changes saved."
+            : snapshot && next.revision > snapshot.revision
+              ? "Saved values updated."
+              : "";
       snapshot = next;
+      needsReference = false;
       error = "";
     } catch {
       error = session?.canResume
@@ -76,10 +125,7 @@ export function connectTask(
       return;
     }
     update();
-    if (snapshot.taskId) {
-      // Sharing a reference is optional and cannot change a saved outcome.
-      void host.share?.(snapshot.taskId, snapshot.revision).catch(() => {});
-    }
+    void share(snapshot);
   }
 
   async function invoke(build: (current: Session) => Command) {
@@ -93,22 +139,26 @@ export function connectTask(
       return;
     }
     const before = snapshot?.revision;
+    const reading = command.name === task.launch;
     phase = "calling";
+    pending = reading ? "Refreshing…" : "Saving…";
+    status = "";
     error = "";
     update();
     try {
       const result = await host.call(command);
       // A newer host notification can arrive while this reply is in flight.
-      if ("value" in result || snapshot?.revision === before) receive(result);
+      if ("value" in result || snapshot?.revision === before)
+        receive(result, reading ? "refresh" : "change");
     } catch {
       if (phase === "calling" && snapshot?.revision === before)
-        error =
-          command.name === task.launch
-            ? "Unable to refresh the task. Try again."
-            : "Could not confirm the result. Refresh or retry the same choice.";
+        error = reading
+          ? "Unable to refresh the task. Try again."
+          : "Could not confirm the result. Refresh or retry the same change.";
     } finally {
       if (phase === "calling") {
         phase = "ready";
+        pending = "";
         update();
       }
     }
@@ -120,7 +170,7 @@ export function connectTask(
         input(args) {
           if (phase === "stopped" || phase === "disposed" || session) return;
           try {
-            session = createTaskSession(task, args);
+            session = createViewSession(task, args);
             update();
           } catch {
             error = "The host supplied invalid task arguments.";
@@ -145,6 +195,11 @@ export function connectTask(
   update();
   void start();
   return {
+    submit: (source: Snapshot, name: string, input: object) =>
+      invoke((current) => {
+        if (snapshot !== source) throw new Error("The task has changed.");
+        return current.submit(name, input);
+      }),
     choose: (control: SelectControl, value: string) =>
       invoke((current) => current.choose(control, value)),
     refresh: () =>

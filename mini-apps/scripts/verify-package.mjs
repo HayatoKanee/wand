@@ -1,7 +1,15 @@
 import { execFileSync, spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { cp, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdtemp,
+  readFile,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { createServer } from "node:net";
 import { startCatalog } from "../tests/fixtures/catalog.mjs";
 import { tmpdir } from "node:os";
@@ -15,6 +23,7 @@ import {
 } from "./beta-assets.mjs";
 import { verifyAdd } from "./verify-add.mjs";
 import { verifySdk } from "./verify-sdk.mjs";
+import { testModel } from "../tests/fixtures/model.mjs";
 import { renamePickupView } from "./rename-pickup-view.mjs";
 import products from "../tests/fixtures/products/package.json" with { type: "json" };
 import workspace from "../package.json" with { type: "json" };
@@ -115,15 +124,17 @@ try {
           ["mcp-use", "examples/lunch"],
         ]
       : [
+          ["interactions", "examples/lunch"],
           ["lunch", "examples/lunch"],
           ["next", "examples/lunch"],
           ["products", "tests/fixtures/products"],
         ];
     for (const [suite, source] of suites) {
-      const isLunch = suite !== "products";
+      const starterApp = suite !== "products";
+      const native = suite === "lunch" || suite === "interactions";
       const started = performance.now();
       const consumer = join(temporary, suite);
-      if (isLunch) {
+      if (starterApp) {
         execFileSync(
           binary,
           ["init", consumer, "--starter", join(release, starter)],
@@ -153,6 +164,21 @@ try {
           ],
           consumer,
         );
+        if (suite === "interactions") {
+          // Build an app with no widget source directory using only the packed SDK.
+          await rename(
+            join(consumer, "widget"),
+            join(temporary, "original-widget"),
+          );
+          const app = await readFile(
+            join(root, "tests/fixtures/interactions.ts"),
+            "utf8",
+          );
+          await writeFile(
+            join(consumer, "src/server/app.ts"),
+            app.replace("__WAND_TEST_MODEL__", testModel()),
+          );
+        }
         if (suite === "lunch") {
           assert.throws(
             () =>
@@ -238,7 +264,7 @@ try {
         );
       }
 
-      if (isLunch && suite !== "lunch") {
+      if (starterApp && !native) {
         // Install the optional Node adapter only in the compatibility consumer.
         await cp(join(root, "tests/fixtures/next-lunch"), consumer, {
           recursive: true,
@@ -284,24 +310,31 @@ try {
       }
       for (const mode of comparison
         ? ["development"]
-        : suite === "lunch"
+        : native
           ? ["native-dev", "native"]
           : ["development", "production"]) {
-        if (isLunch && (mode === "native" || mode === "production"))
+        if (
+          starterApp &&
+          suite !== "interactions" &&
+          (mode === "native" || mode === "production")
+        )
           await renamePickupView(consumer);
         if (mode === "native")
           execFileSync(binary, ["build"], { cwd: consumer, stdio: "inherit" });
         const port = await freePort();
         const token = () => randomBytes(32).toString("base64url");
-        const permissions = isLunch
-          ? [
-              "cart:read",
-              "cart:write",
-              "pickup:read",
-              "pickup:select",
-              "pickup:reschedule",
-            ]
-          : ["jjskin:read", "jjskin:select"];
+        const permissions =
+          suite === "interactions"
+            ? ["studio:read", "studio:edit"]
+            : starterApp
+              ? [
+                  "cart:read",
+                  "cart:write",
+                  "pickup:read",
+                  "pickup:select",
+                  "pickup:reschedule",
+                ]
+              : ["jjskin:read", "jjskin:select"];
         const alice = {
           id: "alice",
           token: token(),
@@ -316,9 +349,10 @@ try {
         const reader = {
           id: "alice",
           token: token(),
-          permissions: isLunch
-            ? ["cart:read", "pickup:read"]
-            : [permissions[0]],
+          permissions:
+            starterApp && suite !== "interactions"
+              ? ["cart:read", "pickup:read"]
+              : [permissions[0]],
         };
         console.log(`Testing the packed SDK with ${suite} in ${mode} mode.`);
         await pnpm(
@@ -340,13 +374,18 @@ try {
             ...nativeEnv,
             WAND_BINARY: binary,
             WAND_TEST_APP: consumer,
-            WAND_TEST_SUITE: isLunch ? "lunch" : "products",
+            WAND_TEST_SUITE:
+              suite === "interactions"
+                ? suite
+                : starterApp
+                  ? "lunch"
+                  : "products",
             WAND_TEST_MODE: mode,
             WAND_TEST_PORT: String(port),
             WAND_TEST_TOKEN: alice.token,
             WAND_TEST_OTHER_TOKEN: bob.token,
             WAND_TEST_READER_TOKEN: reader.token,
-            ...(isLunch
+            ...(starterApp
               ? {
                   WAND_TEST_RECOVERY_TOKEN: recovery.token,
                   WAND_IDENTITIES: JSON.stringify([
