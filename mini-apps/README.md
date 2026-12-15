@@ -68,3 +68,9 @@ The browser suite packs the SDK and installs its tarball into clean copies of th
 ## Join the project
 
 Run the [profile fixtures](docs/mini-app-profile.md) in another validator, fix a guide or add a regression test. When reporting a host issue, name the revision and host, then show which reservation changed and which kept its original time. Follow the [contribution guide](../CONTRIBUTING.md) to submit a focused change.
+
+## Publish a beta
+
+Pull requests and pushes to `main` only verify the build. To publish, a maintainer runs the **Mini apps beta** workflow on `main` and enters the exact SDK version in `release_version`. Leave it blank to build without publishing.
+
+The workflow checks the merged commit and requires a different maintainer with write access to have approved the final PR head. It stops on unresolved requests for changes. A successful release attaches the verified archives to a GitHub prerelease. This workflow does not publish to npm.

@@ -49,3 +49,7 @@ Target `main` and keep the change focused on one outcome. A prior issue or discu
 - Keep credentials, customer data and private URLs out of reports. First-time fork contributions may wait for a maintainer to start CI.
 
 A maintainer other than the author reviews the final revision. Merging and publishing are separate decisions. By contributing, you agree to license your work under the [MIT License](LICENSE).
+
+## For reviewers
+
+Check the behavior on the final revision. Ask which rule belongs in the framework, which existing calls must keep working and what an app author needs to write. Review the evidence for each affected workspace. The checks for a PR into `main` are `build-and-test` for the root and `framework-checks` for MCP Apps. A green build alone does not publish a package.
