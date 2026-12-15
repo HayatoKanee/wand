@@ -1,0 +1,42 @@
+import { defineApp } from "@wand/sdk";
+import { defineModel, type ModelEditorService } from "@wand/sdk/model";
+
+// Replace this field and the test values together. Return values: null
+// until an editable part is selected. Verify the saved selection on each save.
+const fields = {
+  size: { type: "number", label: "Size (mm)", integer: true, min: 1 },
+} as const;
+export type Service = ModelEditorService<typeof fields>;
+
+export function {{camel}}Feature(service: Service) {
+  return defineModel({
+    name: "{{key}}",
+    title: "{{title}}",
+    permission: "{{key}}:read",
+    read: (actor, input) => service.read(actor, input),
+    load: (actor, input) => service.load(actor, input),
+    select: {
+      permission: "{{key}}:edit",
+      run: (actor, input) => service.select(actor, input),
+    },
+    form: {
+      fields,
+      submit: {
+        permission: "{{key}}:edit",
+        visibility: "app", // Use "both" only if the assistant may also edit.
+        run: (actor, input) => service.save(actor, input),
+      },
+    },
+  });
+}
+
+export function create{{pascal}}App(service: Service) {
+  return defineApp({
+    id: "app.{{slug}}",
+    title: "{{title}}",
+    version: "1.0.0",
+    instructions:
+      "Call open_{{key}} once to let the person select and edit a part. Wait for their next message. Use read_{{key}} with the same taskId before continuing. Ask if the task or selected part is unclear. Report only saved values.",
+    features: [{{camel}}Feature(service)],
+  });
+}

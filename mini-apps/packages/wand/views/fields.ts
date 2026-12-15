@@ -16,17 +16,23 @@ export function button(label: string) {
 
 type Values = Record<string, unknown>;
 
+function display(value: unknown) {
+  if (value === "" || Number.isNaN(value)) return "(empty)";
+  if (typeof value === "boolean") return value ? "On" : "Off";
+  return String(value);
+}
+
 /** One explicit submit. Changing focus or typing never calls a server tool. */
 export function fieldsView(
   fields: NonNullable<ViewConfig["fields"]>,
-  changed: () => void,
+  changed: (event: "input" | "discard") => void,
 ) {
   const form = element("form");
   form.hidden = true;
   const group = element("fieldset");
-  const stale = element("p");
+  const stale = element("div");
   stale.setAttribute("role", "alert");
-  const restore = button("Load saved values");
+  const restore = button("Discard changes");
   const save = button("Save changes");
   save.className = "primary";
   const inputs = Object.entries(fields).map(([key, field]) => {
@@ -70,20 +76,41 @@ export function fieldsView(
   let saved: Values | null = null;
   let revision = -1;
   let enabled = false;
-  let dirty = false;
-  let conflict = false;
+  let state: "clean" | "draft" | "conflict" = "clean";
+  let selected: string | null = null;
+  let draftPart: string | null = null;
   function update() {
-    form.hidden = !saved && !dirty;
-    restore.hidden = !dirty;
-    restore.disabled = !enabled && !conflict;
+    const conflict = state === "conflict";
+    form.hidden = !saved && state === "clean";
+    restore.hidden = state === "clean";
+    restore.disabled = !enabled;
     restore.textContent =
-      conflict && saved ? "Load saved values" : "Discard changes";
+      conflict && saved
+        ? "Discard draft and load saved values"
+        : "Discard changes";
     stale.hidden = !conflict;
-    stale.textContent = conflict
-      ? "The task changed. These unsaved values belong to an older revision."
-      : "";
-    group.disabled = !enabled || conflict;
-    save.disabled = !dirty || conflict;
+    group.disabled = !enabled || conflict || !saved;
+    save.disabled = state !== "draft";
+    save.hidden = conflict;
+  }
+  function explainConflict() {
+    if (draftPart !== selected || !saved) {
+      stale.textContent = `The selection changed. Your draft${draftPart ? ` for ${draftPart}` : ""} has not been saved.`;
+      return;
+    }
+    const draft = values();
+    stale.replaceChildren(
+      element("p", "The saved values changed. Your draft is still here."),
+    );
+    for (const [key] of inputs) {
+      if (draft[key] === saved[key]) continue;
+      stale.append(
+        element(
+          "p",
+          `${fields[key]!.label} · Saved ${display(saved[key])} · Draft ${display(draft[key])}`,
+        ),
+      );
+    }
   }
   function load() {
     if (!saved) form.reset();
@@ -93,7 +120,9 @@ export function fieldsView(
           input.checked = saved[key] === true;
         else input.value = String(saved[key]);
       }
-    dirty = conflict = false;
+    state = "clean";
+    draftPart = null;
+    stale.replaceChildren();
     update();
   }
   function differs(next: Values | null) {
@@ -102,23 +131,28 @@ export function fieldsView(
   }
   restore.onclick = () => {
     load();
-    changed();
+    changed("discard");
   };
   form.oninput = () => {
-    dirty = differs(saved);
+    if (!enabled || state === "conflict") return;
+    state = differs(saved) ? "draft" : "clean";
+    draftPart = selected;
     update();
-    changed();
+    changed("input");
   };
   return {
     form,
     get dirty() {
-      return dirty;
+      return state !== "clean";
+    },
+    get conflict() {
+      return state === "conflict";
     },
     onSave(submit: (values: Values) => void) {
       // Sandboxed hosts can block native form submission before a submit
       // event fires. Keep browser validation and send only a bridge call.
       function commit() {
-        if (dirty && enabled && !conflict && form.reportValidity())
+        if (state === "draft" && enabled && saved && form.reportValidity())
           submit(values());
       }
       save.onclick = commit;
@@ -135,13 +169,21 @@ export function fieldsView(
         commit();
       };
     },
-    render(next: Values | null, version: number, editable: boolean) {
+    render(
+      next: Values | null,
+      version: number,
+      editable: boolean,
+      part: string | null,
+    ) {
       enabled = editable;
       if (version !== revision) {
         saved = next;
         revision = version;
-        conflict = dirty && differs(saved);
-        if (!conflict) load();
+        selected = part;
+        if (state !== "clean" && (draftPart !== selected || differs(saved))) {
+          state = "conflict";
+          explainConflict();
+        } else load();
       }
       update();
     },

@@ -109,7 +109,6 @@ legend {
   font-size: 13px;
   padding: 8px;
   overflow-wrap: anywhere;
-  text-transform: capitalize;
 }
 .with-model aside {
   gap: 16px;

@@ -1,6 +1,10 @@
 import { defineSummary } from "../dist/summary.js";
 import { defineForm } from "../dist/form.js";
-import { defineModel } from "../dist/model.js";
+import {
+  defineModel,
+  type ModelEditorService,
+  type ModelPickerService,
+} from "../dist/model.js";
 import { registerWandApp } from "../dist/mcp.js";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { bindTask, defineAction, defineApp } from "../dist/index.js";
@@ -18,6 +22,20 @@ const open = defineAction({
 });
 
 const revision = z.int().nonnegative();
+declare const editor: ModelEditorService<{
+  size: { type: "number"; label: string };
+}>;
+declare const picker: ModelPickerService;
+declare const picked: Parameters<typeof picker.select>[1];
+declare const actor: Parameters<typeof editor.read>[0];
+editor.save(actor, { ...picked, values: { size: 9 } });
+// @ts-expect-error The save method requires numeric values inferred from the fields.
+editor.save(actor, { ...picked, values: { size: "9" } });
+// @ts-expect-error A part selection cannot edit geometry.
+picker.save(actor, { ...picked, values: { size: 9 } });
+// @ts-expect-error Choosing an item requires the part as well as the task reference.
+picker.select(actor, { taskId: "id", revision: 1, operationId: "op" });
+
 const task = defineTask({
   name: "delivery",
   title: "Delivery window",

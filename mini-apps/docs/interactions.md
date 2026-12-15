@@ -6,11 +6,25 @@ A person can rotate a lamp, point to its base and say “Make this half as thick
 
 Choose one of these commands. Each generates a feature, an app factory and a test. No widget directory is required.
 
-| The person wants to | Run                            | Connect to the product       |
-| ------------------- | ------------------------------ | ---------------------------- |
-| Check a status      | `wand add orders`              | An authorized summary reader |
-| Rotate a model      | `wand add design --view model` | `read` and `load`            |
-| Edit a draft        | `wand add draft --view form`   | `read` and `save`            |
+| The person wants to     | Run                                          | Product code                        |
+| ----------------------- | -------------------------------------------- | ----------------------------------- |
+| Check a status          | `wand add orders`                            | An authorized summary reader        |
+| Rotate a model          | `wand add design --view model`               | `read` and `load`                   |
+| Save a part choice      | `wand add design --view model --mode select` | `read`, `load` and `select`         |
+| Edit a selected part    | `wand add design --view model --mode edit`   | `read`, `load`, `select` and `save` |
+| Edit a standalone draft | `wand add draft --view form`                 | `read` and `save`                   |
+
+### How much code do I write?
+
+With an existing TypeScript MCP server, actor resolver and matching service methods, each mode needs two imports and one registration call. No widget or frontend build is required in the product. The CLI writes the binding and test for you.
+
+| Model mode | Generated TypeScript, including imports and comments    | What changes in the product                                                          |
+| ---------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| View       | [25 lines](../crates/wand/templates/model.ts.in)        | Authorize an exact-revision GLB load separately from the summary.                    |
+| Select     | [29 lines](../crates/wand/templates/model-select.ts.in) | Persist the chosen part and return `selectedPart` or `null`. No geometry edit.       |
+| Edit       | [42 lines](../crates/wand/templates/model-edit.ts.in)   | Replace the sample field. Return editable `values` or `null` and validate each save. |
+
+These counts exclude the generated tests, your service implementation and server setup. Use `--dry-run` to inspect the plan and `--skill` to include author instructions. To compare modes side by side, choose different feature names. To extend code you have already edited, keep the existing feature and follow the [selection and form example](#let-the-person-point-then-let-either-participant-edit).
 
 For example, run `node --test test/wand/design.test.mjs`. This checks the generated contract with a synthetic service. Supply your own service in the application. In a package with `src/` and NodeNext output, register it before your [TypeScript MCP server](existing-projects.md#already-have-an-mcp-server) connects.
 
@@ -95,7 +109,16 @@ Use `description` for an individual tool and `defineApp({ instructions, ... })` 
 | “Which part did I select?”           | `read_design({ taskId })`           | Assistant                                                        |
 | “Halve its thickness.” or press Save | `save_design`                       | View by default. Set `visibility: "both"` for the assistant too. |
 
-The [MCP Apps host](https://apps.extensions.modelcontextprotocol.io/api/documents/overview.html) decides which UI to render and which tools the assistant sees. The view can pass the read tool name, task ID and revision through `updateModelContext` for the next turn. If the host accepts text messages, an explicit **Explain my saved choices** click requests a read in chat. The button sends no form values. With neither capability, open **Task reference** and use that ID in chat. If the host does not forward a later result to the view, choose **Refresh**.
+The [MCP Apps host](https://apps.extensions.modelcontextprotocol.io/api/documents/overview.html) decides which UI to render and which tools the assistant sees. The view can pass the read tool name, task ID and revision through `updateModelContext` for the next turn. If the host accepts text messages, an explicit **Explain my saved choices** click requests a read in chat. The button sends no form values. When context updates are missing or fail, open **Task reference** and use the ID in chat. If the host does not forward a later result to the view, choose **Refresh**.
+
+### Recover the same task
+
+- **Choose.** Return a summary about the selected object. If the person picks a shade and only the base is editable, return `selectedPart: "shade"`, `values: null` and a summary such as “Shade selected. Only the base can be resized.” Preserve the exact mesh name in tool arguments.
+- **Draft.** Typing stays in the current view. Only the saved state reaches the assistant. A draft blocks picking a different part until the person saves or discards it.
+- **Resolve.** If another client saves 9 while the draft says 12, the view shows both, blocks submission and lets the person explicitly discard the draft to load 9. A new selection cannot inherit the previous part's draft. Re-enter a change only after reviewing the saved state. Reopening starts with saved data.
+- **Confirm.** Re-read the task after a missing reply. The mounted view reuses the operation ID for the same change at the same revision. The service must match the actor, task and input to its saved receipt before replaying a result. Compare the selected object and one unselected object after reopening.
+
+The edit template defaults to `visibility: "app"`. To allow the assistant to submit, switch it to `"both"` and update the visibility assertion in the generated test. Validate the part, saved selection, ownership and permission in either case. The host uses visibility for discovery.
 
 ## Use a standalone form
 

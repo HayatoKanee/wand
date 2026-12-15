@@ -18,7 +18,7 @@ On Linux you can use `sha256sum --check SHA256SUMS`. The local installer needs n
 After the [GitHub prerelease](https://github.com/HayatoKanee/wand/releases) is published, you can also install directly from its versioned URL.
 
 ```sh
-curl -fsSL https://github.com/HayatoKanee/wand/releases/download/mini-apps-v0.1.0-beta.9/install.sh | sh
+curl -fsSL https://github.com/HayatoKanee/wand/releases/download/mini-apps-v0.1.0-beta.10/install.sh | sh
 ```
 
 The script downloads only the matching CLI and starter archives. The CLI archive includes the SDK. The installer leaves your shell files alone and does not request root. Set `WAND_INSTALL_DIR` to an absolute path to change the destination. Make sure that directory is on `PATH`. If you have another program named `wand`, use a separate directory. Check `command -v wand` and `wand --version`.

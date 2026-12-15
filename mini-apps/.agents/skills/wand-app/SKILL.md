@@ -9,10 +9,20 @@ Read the project's `AGENTS.md` and find where it connects its services and authe
 
 ## Integrate with an existing package
 
-1. Run `wand add orders --dry-run` in the package that owns the service. Substitute the product's feature name. Review the file and dependency plan before running `wand add orders`. Keep the SDK archive beside the CLI. Use `--no-install` if the project manages dependencies separately.
-2. Supply a read that checks ownership for the current actor and returns `{ summary, details? }`. Match the generated permission to the product's actual permission. If a Wand app already exists, add `ordersFeature(readOrders)` to its features.
-3. Otherwise use `createOrdersApp(readOrders)`. For an existing MCP server, import `registerWandApp` from `@wand/sdk/mcp` and call `registerWandApp(server, app, resolveActor)` before connecting. For an existing Node route, use `createMcpHandlerForApp(app, { authenticate })`. Reuse the product's authentication on every request.
-4. Run `node --test test/wand/orders.test.mjs` and the product tests. Verify the old tools still work, another account keeps its own data and revoked access prevents a refresh. Use the existing build and deployment process.
+Choose one command in the package that owns the service. Use the product's feature name. Add `--dry-run` first. Review the file and dependency plan before applying it. Keep the SDK archive beside the CLI. Use `--no-install` if the project manages dependencies separately.
+
+| Need                    | Command                                      | Product methods                              |
+| ----------------------- | -------------------------------------------- | -------------------------------------------- |
+| Answer a question       | `wand add orders`                            | `readOrders` returns `{ summary, details? }` |
+| Inspect a model         | `wand add design --view model`               | `read` and `load`                            |
+| Save a choice of part   | `wand add design --view model --mode select` | Add `select`                                 |
+| Edit the selected part  | `wand add design --view model --mode edit`   | Add `select` and `save`                      |
+| Edit a standalone draft | `wand add draft --view form`                 | `read` and `save`                            |
+
+1. Implement the generated contract. Verify ownership for the current actor and match the generated permission to the product's permission. Preserve the task ID. On each write validate the expected revision and part, persist the new state and record the outcome for retries.
+2. If a Wand app already exists, add the generated feature, such as `ordersFeature(readOrders)`, to its features. Keep application guidance in the app definition.
+3. Otherwise use the matching factory, such as `createOrdersApp(readOrders)`. For an existing MCP server, include `app.instructions` alongside the server's instructions, import `registerWandApp` from `@wand/sdk/mcp` and call `registerWandApp(server, app, resolveActor)` before connecting. For an existing Node route, use `createMcpHandlerForApp(app, { authenticate })`. Reuse the product's authentication on every request.
+4. Run the generated test printed by the CLI and the product tests. Load real test geometry in a host for model features. Check a saved choice with a second client. While the person has a draft, deliver a newer revision. Require explicit recovery before any further save. Verify the old tools still work, another account keeps its own data and revoked access prevents a refresh. Use the existing build and deployment process.
 
 ## Extend a standalone app
 

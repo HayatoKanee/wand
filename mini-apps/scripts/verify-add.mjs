@@ -175,6 +175,22 @@ export async function verifyAdd(release, binary, dir, pnpm) {
     add("design", "--view", "model"),
     /createDesignApp\(designService\)/,
   );
+  assert.match(
+    add("picker", "--view", "model", "--mode", "select"),
+    /read, load and select \(3 methods\)/,
+  );
+  assert(!(await readdir(project)).includes(".agents"));
+  assert.match(
+    add("editor", "--view", "model", "--mode", "edit", "--skill"),
+    /read, load, select and save \(4 methods\)/,
+  );
+  for (const file of ["SKILL.md", "agents/openai.yaml"]) {
+    const path = ".agents/skills/wand-app/" + file;
+    assert.equal(
+      await readFile(join(project, path), "utf8"),
+      await readFile(new URL("../" + path, import.meta.url), "utf8"),
+    );
+  }
   assert.match(add("form", "--view", "form"), /createFormApp\(formService\)/);
   assert.equal(await readFile(pkg, "utf8"), saved);
   assert.deepEqual(await readFile(join(project, "pnpm-lock.yaml")), lock);
@@ -183,7 +199,7 @@ export async function verifyAdd(release, binary, dir, pnpm) {
     process.execPath,
     [
       "--test",
-      ...["orders", "returns", "design", "form"].map(
+      ...["orders", "returns", "design", "picker", "editor", "form"].map(
         (name) => `test/wand/${name}.test.mjs`,
       ),
     ],
@@ -205,6 +221,8 @@ export async function verifyAdd(release, binary, dir, pnpm) {
     "NodeNext",
     "--allowImportingTsExtensions",
     join(project, "src/wand/design.ts"),
+    join(project, "src/wand/picker.ts"),
+    join(project, "src/wand/editor.ts"),
     join(project, "src/wand/form.ts"),
     entry,
   ]);

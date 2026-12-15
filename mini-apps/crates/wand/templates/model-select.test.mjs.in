@@ -1,0 +1,29 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { create{{pascal}}App } from "../../{{module}}";
+
+test("{{title}} saves the picked part for a text read without editing the model", async () => {
+  const taskId = crypto.randomUUID();
+  let state = { taskId, revision: 0, summary: "Pick a part", selectedPart: null };
+  const app = create{{pascal}}App({
+    read: () => state,
+    load: () => assert.fail("A text read should not load the model"),
+    select: (_actor, { part, revision }) => {
+      assert.equal(revision, state.revision);
+      state = { taskId, revision: revision + 1, selectedPart: part, summary: "Selected " + part };
+      return state;
+    },
+  });
+  const user = { id: "customer", permissions: ["{{key}}:read", "{{key}}:edit"] };
+  const { open_{{key}}: open, read_{{key}}: read, select_{{key}}: select } = app.actions;
+  assert.equal((await open.invoke(user, {})).data.selectedPart, null);
+  assert.equal(select.visibility, "app");
+  assert.equal(read.visibility, "model");
+  assert.equal(app.actions.save_{{key}}, undefined);
+  const pick = { taskId, revision: 0, operationId: crypto.randomUUID(), part: "base" };
+  await assert.rejects(select.invoke({ ...user, permissions: ["{{key}}:read"] }, pick), /authorized/);
+  await select.invoke(user, pick);
+  assert.deepEqual((await read.invoke(user, { taskId })).data, {
+    taskId, revision: 1, selectedPart: "base", summary: "Selected base",
+  });
+});

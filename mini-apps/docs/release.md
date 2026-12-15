@@ -79,4 +79,4 @@ A separate [model test](agent-test.md) exercises the structured context path wit
 
 An independent maintainer reviews the exact PR revision. CI on the merged revision verifies the archives and checks the approval of that PR head before publishing an opt-in prerelease. A passing PR build creates test artifacts only.
 
-For the public beta trial, an outside team must deploy its first workflow and then add a second authenticated workflow entirely in app code. Record time to a passing test and any framework edits. Verify a supported AI host before claiming stable support.
+For the [public beta trial](team-trial.md), an outside team must deploy its first workflow and then add a second authenticated workflow entirely in app code. Record both deployed revisions, app changes, time to a passing test, any framework edits and the reopened results for both items. Keep local container checks and independent adoption separate. Verify a supported AI host before claiming stable support.

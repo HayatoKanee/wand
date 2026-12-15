@@ -69,7 +69,8 @@ export function mcpViewHost(
             },
           ],
         });
-      }
+      } else return false;
+      return true;
     },
     close: () => app.close(),
   };

@@ -186,3 +186,53 @@ test("invalid launch arguments and a failed connection cannot start an edit", as
   assert.match(failed.frame.error, /connect/);
   assert.equal(failed.frame.enabled, false);
 });
+test("feedback distinguishes changing, reloading and receiving a saved task", async (t) => {
+  const delivery = Promise.withResolvers();
+  const host = await mount(t, () => delivery.promise);
+  host.events.result({ value: first });
+  assert.equal(host.frame.status, "");
+  const choosing = host.controller.choose(host.frame.snapshot.controls[0], "b");
+  assert.equal(host.frame.status, "Saving…");
+  delivery.resolve({ value: next });
+  await choosing;
+  assert.equal(host.frame.status, "Changes saved.");
+  const refreshing = host.controller.refresh();
+  assert.equal(host.frame.status, "Refreshing…");
+  await refreshing;
+  assert.equal(host.frame.status, "Showing saved values.");
+  host.events.result({ value: { ...first, revision: 2 } });
+  assert.equal(host.frame.status, "Saved values updated.");
+  host.events.result({ error: "Check the task." });
+  assert.equal(host.frame.status, "");
+  assert.equal(host.frame.error, "Check the task.");
+});
+
+test("a missing or rejected context hint offers a manual reference without losing the result", async (t) => {
+  for (const share of [
+    undefined,
+    async () => false,
+    async () => {
+      throw new Error("No context");
+    },
+  ]) {
+    const host = await mount(t, undefined, { share });
+    host.events.result({ value: first });
+    await Promise.resolve();
+    assert.equal(host.frame.needsReference, true);
+    assert.equal(host.frame.snapshot.taskId, first.taskId);
+    assert.equal(host.frame.error, "");
+  }
+});
+
+test("a late context failure cannot replace feedback for a newer task revision", async (t) => {
+  const delayed = Promise.withResolvers();
+  const host = await mount(t, undefined, {
+    share: (_id, rev) => (rev === 0 ? delayed.promise : Promise.resolve(true)),
+  });
+  host.events.result({ value: first });
+  host.events.result({ value: next });
+  delayed.reject(new Error("Old context"));
+  await Promise.resolve();
+  assert.equal(host.frame.needsReference, false);
+  assert.equal(host.frame.status, "Saved values updated.");
+});

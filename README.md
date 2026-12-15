@@ -20,10 +20,10 @@ Your service checks permissions, owns the saved state and returns the result. A 
 
 ## Install Wand
 
-Once the [beta.9 release](https://github.com/HayatoKanee/wand/releases) is available, install the native CLI on Apple silicon or Linux x64 or arm64.
+Once the [beta.10 release](https://github.com/HayatoKanee/wand/releases) is available, install the native CLI on Apple silicon or Linux x64 or arm64.
 
 ```sh
-curl -fsSL https://github.com/HayatoKanee/wand/releases/download/mini-apps-v0.1.0-beta.9/install.sh | sh
+curl -fsSL https://github.com/HayatoKanee/wand/releases/download/mini-apps-v0.1.0-beta.10/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
@@ -46,7 +46,7 @@ To try the conversation, [connect your host](mini-apps/README.md#connect-a-host)
 
 ## Build your app
 
-You can also [put a model or form in chat](mini-apps/docs/interactions.md). Try `wand add design --view model` for a rotatable GLB or `wand add draft --view form` for a saved draft. The SDK supplies the controls. Connect them to the same services your product uses.
+Choose a [model or form](mini-apps/docs/interactions.md) for an existing product. `wand add design --view model` generates a viewer with two service methods. Add `--mode select` for a third method that saves a part choice or `--mode edit` for a fourth that saves edits. A standalone form uses `wand add draft --view form`. The product owns the data and authorization.
 
 [Get the CLI](mini-apps/README.md#install-the-cli) from a matching build or make it from this checkout.
 
@@ -69,6 +69,8 @@ registerWandApp(server, app, resolveActor)
 The assistant can call `read_orders` for text or `open_orders` for a refreshable view. Both call `readOrders(actor)` and require `orders:read`. Your service checks ownership. The [integration guide](mini-apps/docs/existing-projects.md) covers authentication, server instructions and adding a second feature.
 
 ## Beta
+
+[Try two workflows in your own app](mini-apps/docs/team-trial.md). Deploy an authenticated read, then let a person pick one item for an assistant to update. Check the selected item and its untouched neighbor after reopening.
 
 Wand targets [MCP Apps](https://apps.extensions.modelcontextprotocol.io/api/documents/overview.html). The starter includes DOM and React views. Use the Node adapter when a service needs network access or Node APIs. Read the [runtime limits](mini-apps/crates/wand/README.md) and [deployment guidance](SECURITY.md) before exposing an endpoint.
 

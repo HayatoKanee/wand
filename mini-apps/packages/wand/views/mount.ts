@@ -5,7 +5,11 @@ import {
   viewConfig,
 } from "../src/interaction-schema.js";
 import { mcpViewHost } from "../src/mcp-view.js";
-import { connectTask, type ViewState } from "../src/task-controller.js";
+import {
+  connectTask,
+  taskStatus,
+  type ViewState,
+} from "../src/task-controller.js";
 import { button, element, fieldsView } from "./fields.js";
 
 type Snapshot = NonNullable<ViewState["snapshot"]>;
@@ -40,8 +44,8 @@ export function mount(createViewer?: Viewer) {
   const inspector = element("aside");
   const form =
     config.fields &&
-    fieldsView(config.fields, () => {
-      message = "";
+    fieldsView(config.fields, (event) => {
+      notice = event === "discard" ? "discarded" : undefined;
       sync();
     });
   const ask = button(
@@ -53,7 +57,8 @@ export function mount(createViewer?: Viewer) {
   note.setAttribute("role", "status");
   const reference = element("details");
   const id = element("code");
-  reference.append(element("summary", "Task reference"), id);
+  const revision = element("p");
+  reference.append(element("summary", "Task reference"), id, revision);
   const footer = element("footer");
   footer.append(reference, ask);
   const stage = element("div");
@@ -72,34 +77,49 @@ export function mount(createViewer?: Viewer) {
   body.append(inspector);
   root.replaceChildren(heading, body, problem, error, note, footer);
   let shown: Snapshot | undefined;
+  let current: ViewState;
   let enabled = false;
   let loading = false;
   let asking = false;
   let generation = 0;
   let selected: string | null = null;
-  let message = "";
+  let readOnlyPart = false;
+  let notice: "discarded" | "requested" | "unavailable" | undefined;
+
+  function feedback() {
+    // The conflict alert supplies the only recovery action. Never offer a
+    // stale save, a different selection, or a chat handoff at the same time.
+    if (form?.conflict || current.error) return "";
+    if (current.pending || !shown) return taskStatus(current);
+    if (loading) return "Loading model…";
+    if (form?.dirty)
+      return config.selectable
+        ? "Save or discard your changes before choosing another part."
+        : "Unsaved changes.";
+    if (notice === "requested") return "Explanation requested in chat.";
+    if (notice === "unavailable")
+      return "Your host could not send the request. Ask in chat using the task reference.";
+    const result = notice === "discarded" ? "Draft discarded." : current.status;
+    if (!config.selectable || problem.textContent)
+      return taskStatus(current, result);
+    const choice = selected
+      ? `Selected ${selected}.${readOnlyPart ? " This part is read-only." : ""}`
+      : "Choose a part to continue.";
+    return taskStatus(current, [result, choice].filter(Boolean).join(" "));
+  }
 
   function sync() {
     const ready = !!shown && enabled;
-    refresh.disabled = !ready || loading;
+    refresh.disabled = !current.canRefresh || loading;
     ask.hidden = !shown || !host.canMessage();
     ask.disabled = !ready || asking || !!form?.dirty;
     reference.hidden = !shown;
     viewer?.update(selected, ready && !loading && !form?.dirty);
-    root.setAttribute("aria-busy", String(loading || !enabled));
-    note.textContent =
-      message ||
-      (loading
-        ? "Loading model…"
-        : !shown
-          ? "Opening…"
-          : form?.dirty
-            ? config.selectable
-              ? "Save or discard your changes before choosing another part."
-              : "Unsaved changes."
-            : config.selectable && !selected
-              ? "Choose a part to continue."
-              : `Saved revision ${shown.revision} · Continue in chat.`);
+    root.setAttribute(
+      "aria-busy",
+      String(loading || current.pending || (!shown && !current.error)),
+    );
+    note.textContent = feedback();
   }
 
   async function loadModel(current: Snapshot) {
@@ -129,6 +149,7 @@ export function mount(createViewer?: Viewer) {
   }
 
   function draw(state: ViewState) {
+    current = state;
     enabled = state.enabled;
     error.textContent = state.error;
     const snapshot = state.snapshot;
@@ -139,17 +160,20 @@ export function mount(createViewer?: Viewer) {
         values?: Record<string, unknown> | null;
       } = task.state.parse(snapshot.state);
       selected = value.selectedPart ?? null;
+      readOnlyPart = !!form && !!selected && !value.values;
       if (snapshot !== shown) {
         shown = snapshot;
-        message = "";
+        notice = undefined;
         id.textContent = snapshot.taskId!;
+        revision.textContent = `Revision ${snapshot.revision}`;
         summary.textContent = value.summary;
         void loadModel(snapshot);
       }
       form?.render(
-        value.values ?? null,
+        config.selectable && !selected ? null : (value.values ?? null),
         snapshot.revision,
-        enabled && (!config.selectable || !!selected),
+        enabled,
+        selected,
       );
     }
     sync();
@@ -166,15 +190,13 @@ export function mount(createViewer?: Viewer) {
   refresh.onclick = () => void controller.refresh();
   ask.onclick = async () => {
     if (!shown?.taskId || !enabled || asking || form?.dirty) return;
-    const current = shown;
+    const source = shown;
     asking = true;
     sync();
     const sent = await host.explain(shown.taskId).catch(() => false);
     asking = false;
-    if (shown === current)
-      message = sent
-        ? "Explanation requested in chat."
-        : "Your host could not send the request. Ask in chat using the task reference.";
+    if (shown === source && !form?.dirty)
+      notice = sent ? "requested" : "unavailable";
     sync();
   };
   window.addEventListener(

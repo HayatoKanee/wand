@@ -115,15 +115,27 @@ test("a newer assistant revision preserves unsent values and blocks a stale subm
       },
     });
     await host.deliver(updated);
-    await expect(host.frame.getByRole("alert")).toContainText("older revision");
+    await expect(host.frame.getByRole("alert")).toContainText(
+      "Draft name · Saved Newer · Draft Pending",
+    );
     await expect(name).toHaveValue("Pending");
+    await expect(name).toBeDisabled();
     await expect(
       host.frame.getByRole("button", { name: "Save changes" }),
-    ).toBeDisabled();
+    ).toHaveCount(0);
+    await expect(
+      host.frame.getByRole("status", { includeHidden: true }),
+    ).toBeEmpty();
     await host.deliver(first);
     await expect(name).toHaveValue("Pending");
-    await host.frame.getByRole("button", { name: "Load saved values" }).click();
+    await host.frame
+      .getByRole("button", { name: "Discard draft and load saved values" })
+      .click();
     await expect(name).toHaveValue("Newer");
+    await expect(host.frame.getByRole("status")).toContainText(
+      "Draft discarded.",
+    );
+    await expect(host.frame.getByRole("alert")).toHaveCount(0);
     await expect
       .poll(() => host.context())
       .toEqual([
@@ -164,6 +176,9 @@ test("named model parts share a task, the assistant reads the selection, geometr
       "Top piece",
     );
     expect(saved.parse(selected.structuredContent).values).toBeNull();
+    await expect(frame.getByRole("status")).toContainText(
+      "Selected Top piece. This part is read-only.",
+    );
     await frame.getByRole("button", { name: "base", exact: true }).click();
     await expect
       .poll(() => host.context())
@@ -269,7 +284,10 @@ test("a host without context updates can use the visible reference and a text re
       message: () => false,
     });
     const initial = await host.open(client, "draft");
-    await host.frame.getByText("Task reference").click();
+    await expect(host.frame.getByRole("status")).toContainText(
+      "Use the task reference",
+    );
+    await host.frame.getByText("Task reference", { exact: true }).click();
     const taskId = await host.frame.locator("code").innerText();
     expect(taskId).toBe(saved.parse(initial.structuredContent).taskId);
     await host.frame
@@ -288,5 +306,134 @@ test("a host without context updates can use the visible reference and a text re
     });
   } finally {
     await Promise.all([client.close(), agent.close()]);
+  }
+});
+test("the original draft stays local until the person accepts a newer saved model", async ({
+  page,
+  baseURL,
+}) => {
+  const url = new URL("/api/mcp", baseURL);
+  const client = await connect(url, owner, true);
+  const agent = await connect(url, owner);
+  const writes: string[] = [];
+  try {
+    const host = await createHost(
+      page,
+      url,
+      (name) => {
+        if (name.startsWith("save_") || name.startsWith("select_"))
+          writes.push(name);
+      },
+      { message: () => true },
+    );
+    const { frame } = host;
+    const initial = await host.open(client, "shape");
+    const taskId = saved.parse(initial.structuredContent).taskId;
+    const size = frame.getByLabel("Size (mm)");
+    const status = frame.getByRole("status");
+    const alert = frame.getByRole("alert");
+    await frame.getByRole("button", { name: "base", exact: true }).click();
+    await expect(status).toContainText("Selected base.");
+    await size.fill("12");
+    await expect(status).toContainText("Save or discard");
+    const input = {
+      taskId,
+      part: "base",
+      revision: 1,
+      operationId: randomUUID(),
+      values: { ...defaults, size: 9 },
+    };
+    const result = await agent.callTool({
+      name: "save_shape",
+      arguments: input,
+    });
+    const update = saved.parse(result.structuredContent);
+    expect(update.revision).toBe(2);
+    const read = async () =>
+      saved.parse(
+        (await agent.callTool({ name: "read_shape", arguments: { taskId } }))
+          .structuredContent,
+      );
+    expect(await read()).toEqual(update);
+    await expect(size).toHaveValue("12");
+    await host.deliver(result);
+    await expect(alert).toContainText("Size (mm) · Saved 9 · Draft 12");
+    await expect(alert).not.toContainText("Draft name");
+    await expect(size).toHaveValue("12");
+    await expect(size).toBeDisabled();
+    await expect(
+      frame.getByRole("status", { includeHidden: true }),
+    ).toBeEmpty();
+    await expect(
+      frame.getByRole("button", { name: "Explain my saved choices" }),
+    ).toBeDisabled();
+    await expect(
+      frame.getByRole("button", { name: "Save changes" }),
+    ).toHaveCount(0);
+    await expect(
+      frame.getByRole("button", { name: "Top piece", exact: true }),
+    ).toBeDisabled();
+    await frame.getByRole("button", { name: "Refresh" }).click();
+    await expect(frame.locator("main")).toHaveAttribute("aria-busy", "false");
+    await expect(size).toHaveValue("12");
+    await frame
+      .getByRole("button", { name: "Discard draft and load saved values" })
+      .click();
+    await expect(size).toHaveValue("9");
+    await expect(size).toBeEnabled();
+    await expect(status).toContainText("Draft discarded.");
+    expect(
+      (await agent.callTool({ name: "save_shape", arguments: input }))
+        .structuredContent,
+    ).toEqual(update);
+    expect(await read()).toEqual(update);
+    expect(writes).toEqual(["select_shape"]);
+    await host.open(client, "shape", { taskId });
+    await expect(size).toHaveValue("9");
+  } finally {
+    await Promise.all([client.close(), agent.close()]);
+  }
+});
+
+test("a changed selection cannot attach a pending draft to another part", async ({
+  page,
+  baseURL,
+}) => {
+  const url = new URL("/api/mcp", baseURL);
+  const client = await connect(url, owner, true);
+  const second = await connect(url, owner, true);
+  try {
+    const host = await createHost(page, url);
+    const { frame } = host;
+    const taskId = saved.parse(
+      (await host.open(client, "shape")).structuredContent,
+    ).taskId;
+    const size = frame.getByLabel("Size (mm)");
+    await frame.getByRole("button", { name: "base", exact: true }).click();
+    await size.fill("7");
+    const choice = await second.callTool({
+      name: "select_shape",
+      arguments: {
+        taskId,
+        revision: 1,
+        operationId: randomUUID(),
+        part: "Top piece",
+      },
+    });
+    await host.deliver(choice);
+    await expect(frame.getByRole("alert")).toContainText(
+      "Your draft for base has not been saved.",
+    );
+    await expect(size).toHaveValue("7");
+    await expect(size).toBeDisabled();
+    await frame.getByRole("button", { name: "Discard changes" }).click();
+    await expect(size).toBeHidden();
+    await expect(frame.getByRole("status")).toContainText(
+      "Selected Top piece. This part is read-only.",
+    );
+    await frame.getByRole("button", { name: "base", exact: true }).click();
+    await expect(size).toHaveValue("18");
+  } finally {
+    await Promise.all([client.close(), second.close()]);
   }
 });

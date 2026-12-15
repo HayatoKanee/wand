@@ -4,7 +4,7 @@ This TypeScript app has two features. Ask the assistant how much lunch costs, or
 
 ## Install the starter
 
-If you already ran `wand init`, start in the new app directory. Otherwise, from the extracted, verified beta.9 release or CI download, install the CLI and create a new app.
+If you already ran `wand init`, start in the new app directory. Otherwise, from the extracted, verified beta.10 release or CI download, install the CLI and create a new app.
 
 ```sh
 sh ./install.sh --from-dir .
@@ -13,7 +13,7 @@ wand init my-app
 cd my-app
 ```
 
-If you downloaded only the CLI and starter archives, extract the whole CLI archive into a directory on `PATH`. Pass `--starter /path/to/wand-mini-app-starter-0.1.0-beta.9.tgz` to `wand init my-app`.
+If you downloaded only the CLI and starter archives, extract the whole CLI archive into a directory on `PATH`. Pass `--starter /path/to/wand-mini-app-starter-0.1.0-beta.10.tgz` to `wand init my-app`.
 
 Use Node 26 LTS (pinned in `.node-version`) or Node 24 and [pnpm 12.8.1](https://pnpm.io/installation) to develop and build. The starter includes the matching SDK, a lockfile and a coding agent skill at `.agents/skills/wand-app/SKILL.md`. A prebuilt CLI needs no Rust toolchain.
 
@@ -71,7 +71,7 @@ Only the native executable, the trusted bundle, configured identities and a writ
 For a container build, extract the **Linux** executable for the target architecture into `vendor/`. The example uses an arm64 Docker host. Set `WAND_IDENTITIES` through your secret store before starting the container. Its JSON array has the same shape as the local identities file. Assign separate, randomly generated 32-byte base64url credentials and only the permissions each actor needs.
 
 ```sh
-tar -xzf ../wand-linux-arm64-0.1.0-beta.9.tgz -C vendor wand
+tar -xzf ../wand-linux-arm64-0.1.0-beta.10.tgz -C vendor wand
 docker build -t wand-mini-app .
 docker run --rm -p 127.0.0.1:3000:3000 --mount source=wand-state,target=/data --env WAND_IDENTITIES wand-mini-app
 ```

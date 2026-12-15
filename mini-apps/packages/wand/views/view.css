@@ -29,7 +29,7 @@ p:empty {
 main {
   padding: 16px;
   display: grid;
-  gap: 14px;
+  gap: 16px;
 }
 header,
 footer {
@@ -42,8 +42,7 @@ footer {
 h1 {
   font-size: 18px;
   line-height: 1.2;
-  letter-spacing: -0.035em;
-  font-weight: 610;
+  font-weight: 600;
 }
 aside,
 form,
@@ -151,4 +150,12 @@ code {
 [role="alert"] {
   color: var(--color-text-danger, light-dark(#ad321e, #ffad94));
   font-size: 13px;
+}
+input[type="number"],
+[role="alert"] p {
+  font-variant-numeric: tabular-nums;
+}
+[role="alert"] p + p {
+  margin-top: 4px;
+  color: var(--ink);
 }

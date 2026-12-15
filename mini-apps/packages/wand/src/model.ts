@@ -30,6 +30,21 @@ type Editor<F extends Fields> = Selectable<ModelState<NoInfer<F>>> & {
   form: Form<F, ModelState<NoInfer<F>>, Part>;
 };
 
+// A product supplies methods. The feature owns permissions and tool visibility.
+type PartService<State extends Snapshot & Selection> = Pick<
+  Interaction<State>,
+  "read"
+> & {
+  load: LoadModel;
+  select: Selectable<State>["select"]["run"];
+};
+export type ModelPickerService = PartService<Snapshot & Selection>;
+export type ModelEditorService<F extends Fields> = PartService<
+  ModelState<F>
+> & {
+  save: Editor<F>["form"]["submit"]["run"];
+};
+
 /** A self-contained GLB view, optionally with part selection and a draft form. */
 export function defineModel<const Name extends string>(
   options: Model<Name> & ReadOnly,

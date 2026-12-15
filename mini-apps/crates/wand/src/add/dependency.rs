@@ -1,4 +1,4 @@
-use super::{Options, declared, files::Plan};
+use super::{ModelMode, Options, declared, files::Plan};
 use anyhow::{Context, Result, bail, ensure};
 use flate2::read::GzDecoder;
 use serde_json::Value;
@@ -134,6 +134,12 @@ pub(super) fn prepare(
     let export = options.view.export();
     if declared(package, "@wand/sdk") && options.sdk.is_none() {
         if let Some(sdk) = installed_sdk(root)? {
+            if !options.no_install && options.mode.unwrap_or_default() != ModelMode::View {
+                ensure!(
+                    sdk["version"] == VERSION,
+                    "selectable models need the matching SDK. Use --sdk <path-to-{ARCHIVE}> to upgrade"
+                );
+            }
             if options.no_install && sdk["exports"][export].is_null() {
                 return Ok(Dependency::Manual { staged: false });
             }
