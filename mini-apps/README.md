@@ -11,7 +11,7 @@
 
 The developer decides which actions a person, the assistant or both can use. The assistant can choose between answering, asking a question and opening the controls. The product service checks permission, ownership and the current selection on every change.
 
-[Try two workflows in your own product](docs/team-trial.md) · [Add to an existing service](docs/existing-projects.md) · [Choose a model or form](docs/interactions.md)
+[Verify a second workflow](docs/team-trial.md) · [Add to an existing service](docs/existing-projects.md) · [Choose a model or form](docs/interactions.md)
 
 ## Run it
 

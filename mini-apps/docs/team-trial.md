@@ -1,12 +1,12 @@
-# Try two workflows in your product
+# Verify two authenticated workflows
 
-Can a person choose one of two items in chat and ask an assistant to update **only that one**? This trial checks whether a team can add that interaction after its first deployment by changing application code alone.
+Can a person choose one of two items in chat and ask an assistant to update **only that one**? Use two deployments to check whether the second workflow needs changes outside the app.
 
-Use an existing service, disposable accounts and two synthetic records in an isolated test environment. Choose a reversible edit such as renaming a draft. Keep production accounts, customer data, notifications, transactions and public publishing out of the trial.
+Use an existing service, disposable accounts and two synthetic records in an isolated test environment. Choose a reversible edit such as renaming a draft. Keep production accounts, customer data, notifications, transactions and public publishing out of the test.
 
 ## Get the candidate
 
-This is a source candidate for `0.1.0-beta.10`. Use the revision in your invitation or the PR you are evaluating. Record the commit and use the same build for both deployments. With a trusted source checkout, start at the repository root. Use Rust 1.92 or newer, Node 26 or 24 and pnpm 12.8.1.
+This is a source candidate for `0.1.0-beta.10`. Record the commit under test and use the same build for both deployments. With a trusted source checkout, start at the repository root. Use Rust 1.92 or newer, Node 26 or 24 and pnpm 12.8.1.
 
 ```sh
 cd mini-apps
@@ -34,11 +34,11 @@ Start from the same application revision. Add a separate authenticated feature t
 1. Open a view with two items. Have a person pick one, then ask the assistant to make a reversible change to “that one.” The assistant should read the saved selection first. If it cannot identify the task, it should ask.
 2. Reopen the task and check the actual service result for **both** items. Repeat with a different selection in a second task on the same account. Confirm the first workflow still works.
 3. Check that a second account cannot read the task and a read-only user cannot change it. Retry the same operation with the same ID and input. Verify one effect and the original receipt. An outdated edit with a new ID must be refused.
-4. Compare the two deployed application revisions. Include application tests, permissions and configuration you had to change. If you had to patch Wand or the host, record where. That finding is useful even if you stop there.
+4. Compare the two deployed application revisions. Include application tests, permissions and configuration you had to change. If you had to patch Wand or the host, record where.
 
-## What to send back
+## Evidence to keep
 
-Reply to the invitation. A short, redacted text report is enough to start. If you stopped early, send the first command or step that blocked you. Please omit tokens, customer information, private URLs, repository contents and raw logs.
+Record the result in the project’s own test notes. When a check fails, keep the smallest failing step. Omit credentials, customer information, private URLs and raw logs.
 
 | Evidence                                                                        | Your notes |
 | ------------------------------------------------------------------------------- | ---------- |
@@ -49,4 +49,4 @@ Reply to the invitation. A short, redacted text report is enough to start. If yo
 | How the host passed the task reference, actual read and write, reopen and retry |            |
 | Second account, read-only user, stale change and two-task checks                |            |
 
-For a completed trial, share a sanitized application diff or file list and test output showing both deployed versions. A private walkthrough works too. You keep control of your environment. We count independent adoption only after reviewing an outside team's two deployments, application-only changes and saved results. An invitation, a local demo or a successful install alone leaves that question open.
+Compare the file list or application diff with the results from both deployments. An internal run can verify the workflow. Independent adoption requires evidence from an outside team that deployed both revisions and added the second authenticated workflow with app changes alone.

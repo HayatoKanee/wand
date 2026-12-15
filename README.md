@@ -70,7 +70,7 @@ The assistant can call `read_orders` for text or `open_orders` for a refreshable
 
 ## Beta
 
-[Try two workflows in your own app](mini-apps/docs/team-trial.md). Deploy an authenticated read, then let a person pick one item for an assistant to update. Check the selected item and its untouched neighbor after reopening.
+The [deployment check](mini-apps/docs/team-trial.md) covers an authenticated read and a second workflow added in app code. It checks the selected record and an untouched record after reopening.
 
 Wand targets [MCP Apps](https://apps.extensions.modelcontextprotocol.io/api/documents/overview.html). The starter includes DOM and React views. Use the Node adapter when a service needs network access or Node APIs. Read the [runtime limits](mini-apps/crates/wand/README.md) and [deployment guidance](SECURITY.md) before exposing an endpoint.
 
