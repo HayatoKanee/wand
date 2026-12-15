@@ -1,10 +1,11 @@
 {
   "name": "@wand/sdk",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.11",
   "private": true,
   "type": "module",
   "bin": {
-    "wand-build-views": "./bin/build-views.mjs"
+    "wand-build-views": "./bin/build-views.mjs",
+    "wand-build": "./bin/build-app.mjs"
   },
   "files": [
     "bin",
@@ -18,6 +19,14 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./task": {
+      "types": "./dist/task.d.ts",
+      "import": "./dist/task.js"
+    },
+    "./dom": {
+      "types": "./dist/dom.d.ts",
+      "import": "./dist/dom.js"
+    },
     "./mcp": {
       "types": "./dist/mcp.d.ts",
       "import": "./dist/mcp.js"
@@ -26,22 +35,30 @@
       "types": "./dist/bearer.d.ts",
       "import": "./dist/bearer.js"
     },
-    "./preview": {
-      "types": "./dist/preview.d.ts",
-      "import": "./dist/preview.js"
-    },
-    "./preview/sandbox": {
-      "types": "./dist/preview-sandbox.d.ts",
-      "import": "./dist/preview-sandbox.js"
-    },
     "./profile.schema.json": "./profile.schema.json",
-    "./preview/react": {
-      "types": "./dist/preview-react.d.ts",
-      "import": "./dist/preview-react.js"
+    "./runtime": {
+      "types": "./dist/runtime.d.ts",
+      "import": "./dist/runtime.js"
+    },
+    "./summary": {
+      "types": "./dist/summary.d.ts",
+      "import": "./dist/summary.js"
+    },
+    "./choice": {
+      "types": "./dist/choice.d.ts",
+      "import": "./dist/choice.js"
+    },
+    "./form": {
+      "types": "./dist/form.d.ts",
+      "import": "./dist/form.js"
+    },
+    "./model": {
+      "types": "./dist/model.d.ts",
+      "import": "./dist/model.js"
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node scripts/clean.mjs && tsc -p tsconfig.json && node scripts/build-views.mjs",
     "schema": "pnpm build && node scripts/schema.mjs",
     "test": "pnpm build && tsc -p test/tsconfig.json && node --test test/*.test.mjs"
   },
@@ -52,26 +69,27 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@types/three": "0.181.0",
     "ajv": "8.20.0",
-    "@types/react": "19.3.0",
-    "react": "19.3.1",
+    "rolldown": "1.2.18",
+    "three": "0.181.2",
     "vite": "8.3.7",
     "vite-plugin-singlefile": "2.3.4"
   },
   "license": "MIT",
   "peerDependencies": {
-    "react": "^19.0.0",
+    "rolldown": "^1.2.18",
     "vite": "^8.3.7",
     "vite-plugin-singlefile": "^2.3.4"
   },
   "peerDependenciesMeta": {
-    "react": {
-      "optional": true
-    },
     "vite": {
       "optional": true
     },
     "vite-plugin-singlefile": {
+      "optional": true
+    },
+    "rolldown": {
       "optional": true
     }
   }

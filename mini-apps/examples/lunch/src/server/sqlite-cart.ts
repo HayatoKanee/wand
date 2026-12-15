@@ -1,26 +1,21 @@
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import type { Runtime, SqliteDatabase } from "@wand/sdk/runtime";
 import type { CartEdit } from "../cart/contract.ts";
 import { CartRuleError, editDraft, initialCart } from "../cart/domain.ts";
 import type { DraftCart } from "../cart/domain.ts";
 
 export class SqliteCartStore {
-  readonly #path: string;
-  #database?: DatabaseSync;
+  readonly #connect: Runtime["openDatabase"];
+  #database?: SqliteDatabase;
 
-  constructor(path: string) {
-    this.#path = path;
+  constructor(connect: Runtime["openDatabase"]) {
+    this.#connect = connect;
   }
 
-  #open(): DatabaseSync {
+  #open(): SqliteDatabase {
     if (this.#database) return this.#database;
-    mkdirSync(dirname(this.#path), { recursive: true, mode: 0o700 });
-    const database = new DatabaseSync(this.#path);
+    const database = this.#connect();
     try {
       database.exec(`
-        PRAGMA busy_timeout = 5000;
-        PRAGMA journal_mode = WAL;
         BEGIN IMMEDIATE;
         CREATE TABLE IF NOT EXISTS carts (
           owner TEXT PRIMARY KEY NOT NULL,

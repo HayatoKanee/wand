@@ -1,11 +1,20 @@
-# Building this mini app
+# Build this MCP App
 
-Use Node 24 and the pnpm version in `package.json`. Run `pnpm install --frozen-lockfile --ignore-scripts`, `pnpm setup`, then `pnpm dev` in the extracted starter. `.env.local` holds a local test credential. Keep it out of logs, transcripts and commits.
+Start with [the starter guide](README.md). The release includes the `wand-app` skill at `.agents/skills/wand-app/SKILL.md`. In a source checkout, use the skill and commands at the framework workspace root two levels up.
 
-In a framework checkout, run `pnpm setup` and `pnpm dev` from the mini-app workspace root, two directories above this example. [The starter README](README.md) covers the pickup scenario and deployment.
+Use the project CLI through `pnpm exec wand` or a matching `wand` on PATH, Node 26 or 24 and the pnpm version in `package.json`. In a standalone app run `pnpm install --frozen-lockfile --ignore-scripts`, `pnpm verify` and `pnpm exec wand inspect` before creating credentials. For local interactive work use `pnpm setup` and `pnpm dev`. In a framework checkout run `pnpm verify`, `pnpm setup` and `pnpm dev` at the workspace root. Never print the token in `.wand/identities.json`, send it to a model or commit it.
 
-Start a change in `src/`. Define the service and its permission checks, bind it to typed actions, and register the entry and view in `src/server/lunch-app.ts`. The pickup example uses the same authenticated service from the assistant and the widget. The server derives the account from the request. Each write includes the revision the user saw and an operation ID that stays the same across retries.
+## Add a workflow
 
-With the dev server running, `curl -fsS http://127.0.0.1:3000/api/profile` returns the generated JSON manifest. Inspect the entry, launch action, allowed actions and schemas. Run `pnpm typecheck`, `pnpm test` and `pnpm build`. Open `/preview` to verify the human interaction and the corresponding assistant action. Check that the other account and a read-only user cannot make the edit. A person reviews changes to permissions, data visibility and release settings.
+- Describe what the assistant may do, what the person chooses and how to recover the result. Write tool descriptions and app instructions that distinguish a text answer from a request to open a view.
+- Add a service, typed actions and a feature under `src/`. Register it once in `src/server/app.ts`. The Rust server supplies `Runtime` for the bundled app. Use SQLite and generate IDs inside actions. Keep Node dependencies in the test adapter.
+- A scoped task starts with no selection. Save the choice by account and task. Keep its ID across refresh, edits and resume. A new context update can invalidate a previous read. Re-read by task ID and ask if the choice is unclear.
+- For a decision the person owns, point `handoff.ask` at one `Select` action. Its title is the question. Wait on `needs_input` and stop on `unavailable`. When given a revision, read with `expectedRevision`. An `answered` selection alone never requests a change. Follow `src/pickup/task.ts` and `src/pickup/contract.ts` for read and write schemas.
+- Keep identity, authorization and ownership checks on the server. Tool visibility is a host hint. A model argument cannot prove a person approved a transaction. Preserve every write's revision and operation ID on retry.
+- Keep server imports and secrets out of `widget/`. Follow `src/pickup/task.ts` for DOM controls or `widget/main.tsx` for React.
 
-If a documented step fails, include the app version, command, expected result and observed result in the issue or PR. Use a fixture account and omit its credential. [Report a problem](https://github.com/HayatoKanee/wand/issues/new)
+## Verify
+
+Run `pnpm verify` and inspect the generated profile, tools and resources. Connect the host to `/api/mcp`. Select different reservations in two tasks, ask the assistant to change one and reopen both. Check the saved times and selections, including the untouched reservation. Test a stale revision, lost response, unselected task, read-only account and another owner.
+
+Report which host and model actually ran. Use synthetic inputs and include the app version, command, expected result and observed result. Ask a person to review changes to access, data sharing and release settings. [Report a problem](https://github.com/HayatoKanee/wand/issues/new)

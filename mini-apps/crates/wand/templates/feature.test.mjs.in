@@ -1,0 +1,23 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { create{{pascal}}App } from "../../{{module}}";
+
+test("{{title}} uses the same authorized read for text and controls", async () => {
+  const reads = [];
+  const app = create{{pascal}}App(async (actor) => {
+    reads.push(actor.id);
+    return { summary: "Current result" };
+  });
+  const user = { id: "customer", permissions: ["{{key}}:read"] };
+  for (const name of ["read_{{key}}", "open_{{key}}"]) {
+    assert.ok(app.instructions.includes(name));
+    const action = app.actions[name];
+    await assert.rejects(action.invoke({ ...user, permissions: [] }, {}));
+    await assert.rejects(action.invoke(user, { id: "another-account" }));
+    const result = await action.invoke(user, {});
+    assert.equal(result.text, "Current result");
+    assert.deepEqual(result.data, { summary: "Current result" });
+  }
+  assert.deepEqual(reads, ["customer", "customer"]);
+  assert.equal(app.profile.entries.{{key}}.state.resume, "read_{{key}}");
+});

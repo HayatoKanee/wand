@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Ask a question
+    url: https://github.com/HayatoKanee/wand/discussions/categories/q-a
+    about: Get help choosing a view, registering an app or resuming a saved task.
+  - name: Report a vulnerability privately
+    url: https://github.com/HayatoKanee/wand/security/advisories/new
+    about: Use this private channel for security reports.

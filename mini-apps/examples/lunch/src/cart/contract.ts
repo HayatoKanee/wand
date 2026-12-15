@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const cartActions = {
   open: "open_cart",
+  read: "read_cart",
   edit: "update_cart",
 } as const;
 
@@ -26,6 +27,4 @@ export type CartEdit = z.output<typeof cartEditSchema>;
 export type CartSnapshot = z.output<typeof cartSnapshotSchema>;
 
 export const formatPrice = (pence: number) =>
-  new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(
-    pence / 100,
-  );
+  `£${Math.floor(pence / 100)}.${String(pence % 100).padStart(2, "0")}`;

@@ -4,31 +4,37 @@
   "type": "module",
   "packageManager": "pnpm@12.8.1",
   "engines": {
-    "node": ">=24 <25"
+    "node": "^24 || ^26"
   },
   "scripts": {
+    "beta:lock": "node scripts/pack-beta.mjs --update-lock",
     "beta:pack": "node scripts/pack-beta.mjs",
     "setup": "node scripts/setup-local.mjs",
-    "dev": "pnpm --filter @wand/sdk build && pnpm --filter @wand/lunch dev",
-    "dev:products": "pnpm --filter @wand/sdk build && pnpm --filter @wand/products dev",
-    "setup:products": "node scripts/setup-local.mjs products",
-    "build": "pnpm --filter @wand/sdk build && pnpm --filter @wand/lunch build && pnpm --filter @wand/products build",
+    "dev": "pnpm --filter @wand/sdk build && cargo build --locked -p wand && PATH=\"$PWD/target/debug:$PATH\" pnpm --filter @wand/lunch dev",
+    "build": "pnpm --filter @wand/sdk build && cargo build --locked -p wand && PATH=\"$PWD/target/debug:$PATH\" pnpm --filter @wand/lunch build",
     "schema": "pnpm --filter @wand/sdk schema",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "pnpm --filter @wand/sdk build && pnpm --filter @wand/lunch typecheck && pnpm --filter @wand/products typecheck && tsc -p tsconfig.tests.json",
     "test": "pnpm --filter @wand/sdk test && pnpm --filter @wand/lunch test && pnpm --filter @wand/products test",
-    "test:e2e": "node scripts/verify-package.mjs"
+    "test:e2e": "node scripts/verify-package.mjs",
+    "test:install": "node scripts/verify-install.mjs",
+    "test:agent": "node --test tests/agent.ts",
+    "test:agent:add": "node --test packages/wand/test/agent-add.mjs",
+    "verify": "pnpm --filter @wand/sdk build && cargo build --locked -p wand && PATH=\"$PWD/target/debug:$PATH\" pnpm --filter @wand/lunch verify"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@modelcontextprotocol/client": "2.4.0",
+    "@modelcontextprotocol/ext-apps": "2.0.4",
     "@playwright/test": "1.65.0",
     "@types/node": "24.19.2",
     "eslint": "10.14.0",
     "globals": "17.14.0",
     "prettier": "3.9.10",
+    "tar": "8.1.8",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.72.2"
+    "typescript-eslint": "8.72.2",
+    "zod": "4.6.7"
   }
 }

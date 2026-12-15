@@ -1,0 +1,28 @@
+import { defineApp } from "@wand/sdk";
+import { defineSummary, type SummaryReader } from "@wand/sdk/summary";
+
+// Supply a product read for the authenticated actor. Keep permission and
+// ownership checks in the service that returns { summary, details? }.
+export function {{camel}}Feature(read: SummaryReader) {
+  return defineSummary({
+    name: "{{key}}",
+    title: "{{title}}",
+    permission: "{{key}}:read",
+    read,
+  });
+}
+
+// Already have a Wand app? Add {{camel}}Feature(read) to its features instead.
+export function create{{pascal}}App(read: SummaryReader) {
+  return defineApp({
+    id: "app.{{slug}}",
+    title: "{{title}}",
+    version: "1.0.0",
+    instructions: [
+      "Look up current {{title}} data before answering. Report only what the service returns.",
+      "Use read_{{key}} for text and open_{{key}} for a refreshable view.",
+      "If the lookup fails, say the result is unavailable.",
+    ].join(" "),
+    features: [{{camel}}Feature(read)],
+  });
+}

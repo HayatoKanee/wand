@@ -13,7 +13,7 @@ await build({
   build: {
     outDir: ".wand/mcp-use-pickups",
     lib: {
-      entry: "widget/pickups/main.tsx",
+      entry: "widget/pickups/main.ts",
       formats: ["es"],
       fileName: () => "index.js",
       cssFileName: "style",

@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { create{{pascal}}App } from "../../{{module}}";
+
+test("{{title}} edits only the picked part and returns the saved size", async () => {
+  const taskId = crypto.randomUUID();
+  const sizes = { base: 18, top: 4 };
+  let revision = 0;
+  let selectedPart = null;
+  const read = () => ({
+    taskId, revision, selectedPart,
+    summary: selectedPart ? selectedPart + " " + sizes[selectedPart] + " mm" : "Pick a part",
+    values: selectedPart ? { size: sizes[selectedPart] } : null,
+  });
+  // Synthetic service. In production also check ownership and store a receipt per operation.
+  const app = create{{pascal}}App({
+    read,
+    load: () => assert.fail("A text read should not load the model"),
+    select: (_actor, input) => {
+      if (input.revision !== revision || !Object.hasOwn(sizes, input.part)) throw new Error("Refresh");
+      selectedPart = input.part;
+      revision++;
+      return read();
+    },
+    save: (_actor, input) => {
+      if (input.revision !== revision || input.part !== selectedPart) throw new Error("Refresh");
+      sizes[input.part] = input.values.size;
+      revision++;
+      return read();
+    },
+  });
+  const user = { id: "customer", permissions: ["{{key}}:read", "{{key}}:edit"] };
+  const { select_{{key}}: select, read_{{key}}: resume, save_{{key}}: save } = app.actions;
+  assert.equal(select.visibility, "app");
+  assert.equal(save.visibility, "app");
+  const pick = { taskId, revision: 0, operationId: crypto.randomUUID(), part: "base" };
+  await select.invoke(user, pick);
+  const choice = (await resume.invoke(user, { taskId })).data;
+  assert.equal(choice.selectedPart, "base");
+  const edit = { taskId, part: choice.selectedPart, revision: choice.revision, operationId: crypto.randomUUID(), values: { size: 9 } };
+  await assert.rejects(save.invoke({ ...user, permissions: ["{{key}}:read"] }, edit), /authorized/);
+  await assert.rejects(save.invoke(user, { ...edit, part: "top", operationId: crypto.randomUUID() }));
+  await save.invoke(user, edit);
+  assert.equal((await resume.invoke(user, { taskId })).data.values.size, 9);
+  assert.deepEqual(sizes, { base: 9, top: 4 });
+});

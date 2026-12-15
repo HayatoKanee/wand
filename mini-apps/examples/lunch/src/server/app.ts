@@ -1,34 +1,29 @@
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
-import { defineLunchApp } from "./lunch-app.ts";
+import { defineApp } from "@wand/sdk";
+import type { Runtime } from "@wand/sdk/runtime";
+import { cartFeature } from "../cart/feature.ts";
+import { pickupFeature } from "../pickup/feature.ts";
+import { PickupStore } from "../pickup/store.ts";
 import { SqliteCartStore } from "./sqlite-cart.ts";
 
-import { PickupStore } from "../pickup/store.ts";
-import { pickupFeature } from "../pickup/feature.ts";
-
-export function previewOrigin(): URL {
-  const url = new URL(
-    process.env.WAND_LUNCH_PREVIEW_ORIGIN ?? "http://127.0.0.1:3000",
+export default function createApp(runtime: Runtime) {
+  const cart = cartFeature(new SqliteCartStore(runtime.openDatabase), () =>
+    runtime.readView("widget"),
   );
-  if (
-    url.origin !== url.href.slice(0, -1) ||
-    url.hostname !== "127.0.0.1" ||
-    url.protocol !== "http:"
-  ) {
-    throw new Error(
-      "The lunch test host requires a local HTTP origin on 127.0.0.1.",
-    );
-  }
-  return url;
-}
+  const pickups = pickupFeature(new PickupStore(runtime), () =>
+    runtime.readView("pickups"),
+  );
 
-const databasePath = resolve(
-  /* turbopackIgnore: true */ process.env.WAND_LUNCH_DB ?? ".wand/lunch.sqlite",
-);
-export const lunch = defineLunchApp(
-  new SqliteCartStore(databasePath),
-  () => readFile(resolve(".wand/widget/index.html"), "utf8"),
-  pickupFeature(new PickupStore(databasePath), () =>
-    readFile(resolve(".wand/pickups/index.html"), "utf8"),
-  ),
-);
+  return defineApp({
+    id: "example.lunch",
+    title: "Lunch cart",
+    version: "0.4.0",
+    instructions: [
+      "Answer price questions with read_cart. Use open_cart when the person wants to edit visually.",
+      "Open the picker once with open_pickups. For needs_input, ask the returned question and wait for the person. For unavailable, stop.",
+      "Before rescheduling, call read_pickups with this turn's taskId. If two tasks could match or the person names a different lunch, ask which one. Never guess.",
+      "Use only a saved, non-null selectedId for reschedule_pickup and only for a time the person requested. A choice alone does not request a change.",
+      "After a successful change, confirm the lunch and its new time from the saved result.",
+    ].join(" "),
+    features: [cart, pickups],
+  });
+}

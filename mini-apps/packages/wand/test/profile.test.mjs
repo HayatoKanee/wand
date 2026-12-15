@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
+import profileCases from "./profile-cases.json" with { type: "json" };
 import {
   Client,
   StreamableHTTPClientTransport,
@@ -72,34 +73,82 @@ test("a committed write keeps its structured receipt when the summary fails", as
   }
 });
 
-test("the exported schema independently validates the derived profile", async () => {
-  const schema = JSON.parse(
-    await readFile(new URL("../profile.schema.json", import.meta.url), "utf8"),
-  );
-  const check = new Ajv2020().compile(schema);
-  const { profile } = defineApp(definition);
-  assert.equal(check(profile), true, JSON.stringify(check.errors));
-  assert.equal(check({ ...profile, profileVersion: "9.9" }), false);
-  for (const [name, structural, semantic] of [
-    ["valid", true, true],
-    ["invalid-empty-entries", false, false],
-    ["invalid-view-reference", true, false],
-  ]) {
-    const fixture = JSON.parse(
-      await readFile(
-        new URL(`../fixtures/${name}.json`, import.meta.url),
-        "utf8",
-      ),
+test("a formatter cannot mutate the validated receipt, even before a failure", async () => {
+  for (const fail of [false, true]) {
+    let writes = 0;
+    const action = defineAction({
+      description: "Save a list",
+      effect: "write",
+      permission: "save",
+      input,
+      output: z.strictObject({
+        receipt: z.object({ revision: z.int(), items: z.array(z.string()) }),
+      }),
+      run: () => ({ receipt: { revision: ++writes, items: ["b", "a"] } }),
+      summarize({ receipt }) {
+        receipt.items.sort();
+        receipt.revision = 99;
+        if (fail) throw new Error("Formatting failed");
+        return receipt.items.join(", ");
+      },
+    });
+    const result = await action.invoke(
+      { id: "test", permissions: ["save"] },
+      {},
     );
-    assert.equal(check(fixture), structural, name);
-    if (semantic) assert.doesNotThrow(() => validateProfile(fixture));
-    else assert.throws(() => validateProfile(fixture));
+    assert.deepEqual(result.data, {
+      receipt: { revision: 1, items: ["b", "a"] },
+    });
+    assert.equal(writes, 1);
+    if (fail) assert.match(result.text, /change was saved/i);
+    else assert.equal(result.text, "a, b");
   }
+});
+
+const schema = JSON.parse(
+  await readFile(new URL("../profile.schema.json", import.meta.url), "utf8"),
+);
+const checkSchema = new Ajv2020().compile(schema);
+
+test("the exported schema independently validates the derived profile", () => {
+  const { profile } = defineApp(definition);
+  assert.equal(checkSchema(profile), true, JSON.stringify(checkSchema.errors));
+  assert.equal(checkSchema({ ...profile, profileVersion: "9.9" }), false);
   assert.equal(profile.entries.draft.fallback, "text");
   assert.equal(
     profile.actions.open.outputSchema.properties.revision.type,
     "integer",
   );
+});
+
+test("published profile fixtures fail at the expected stage", async () => {
+  const fixtures = new URL("../fixtures/", import.meta.url);
+  const expectations = {
+    accept: { schema: true },
+    "empty-entries": { schema: false, error: /entry point/ },
+    "unknown-view": { schema: true, error: /unknown view/ },
+    "invalid-resume": { schema: true, error: /resume through a read action/ },
+  };
+  const files = (await readdir(fixtures)).filter((name) =>
+    name.endsWith(".json"),
+  );
+  assert.deepEqual(
+    files.sort(),
+    Object.keys(profileCases).sort(),
+    "Check every published fixture",
+  );
+  for (const [file, expected] of Object.entries(profileCases)) {
+    assert.ok(
+      Object.hasOwn(expectations, expected),
+      `Unknown expectation for ${file}`,
+    );
+    const { schema, error } = expectations[expected];
+    const fixture = JSON.parse(await readFile(new URL(file, fixtures), "utf8"));
+    assert.equal(checkSchema(fixture), schema, file);
+    const validate = () => validateProfile(fixture);
+    if (error) assert.throws(validate, error, file);
+    else assert.doesNotThrow(validate, file);
+  }
 });
 
 test("the profile rejects dangling references and write actions used to resume", () => {
@@ -183,4 +232,69 @@ test("MCP advertises the profile schema and passes wire inputs to Wand", async (
   } finally {
     await client.close();
   }
+});
+
+const { id, title, version } = definition;
+const identity = { id, title, version };
+const inbox = {
+  actions: { list: read },
+  views: { inbox: { title: "Inbox", readHtml: () => "<p>Inbox</p>" } },
+  entries: {
+    inbox: {
+      title: "Inbox",
+      launch: "list",
+      resume: "list",
+      view: "inbox",
+      actions: ["list"],
+    },
+  },
+};
+
+test("assembling features preserves their separate registrations and the flat profile", async () => {
+  const flat = defineApp(definition);
+  const app = defineApp({ ...identity, features: [definition, inbox] });
+  assert.deepEqual(
+    defineApp({ ...identity, features: [definition] }).profile,
+    flat.profile,
+  );
+  assert.deepEqual(app.profile.entries.draft, flat.profile.entries.draft);
+  assert.deepEqual(app.profile.entries.inbox.actions, ["list"]);
+  assert.deepEqual(Object.keys(app.actions), ["open", "list"]);
+  assert.equal(await app.views.inbox.readHtml(), "<p>Inbox</p>");
+  assert.equal(Object.hasOwn(definition.actions, "list"), false);
+});
+
+test("feature assembly refuses silent overrides and cross-feature references", () => {
+  const combine = (second) =>
+    defineApp({ ...identity, features: [definition, second] });
+  for (const [kind, name] of [
+    ["action", "open"],
+    ["view", "draft"],
+    ["entry", "draft"],
+  ]) {
+    const key = kind === "entry" ? "entries" : kind + "s";
+    assert.throws(
+      () =>
+        combine({
+          ...inbox,
+          [key]: { ...inbox[key], [name]: definition[key][name] },
+        }),
+      new RegExp("Duplicate " + kind + ' "' + name + '"'),
+    );
+  }
+  for (const broken of [{ view: "draft" }, { actions: ["list", "open"] }]) {
+    assert.throws(
+      () =>
+        combine({
+          ...inbox,
+          entries: { inbox: { ...inbox.entries.inbox, ...broken } },
+        }),
+      /own feature/,
+    );
+  }
+  assert.throws(
+    () => defineApp({ ...definition, features: [inbox] }),
+    /flat app/,
+  );
+  assert.throws(() => defineApp({ ...identity, features: [] }), /entry point/);
 });

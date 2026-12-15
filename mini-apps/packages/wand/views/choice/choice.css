@@ -1,0 +1,13 @@
+legend {
+  padding: 0 0 10px;
+}
+.wand-choices button {
+  text-align: start;
+  min-height: 44px;
+}
+.wand-choices button span {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 400;
+}

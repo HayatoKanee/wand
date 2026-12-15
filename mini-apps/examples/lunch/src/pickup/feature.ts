@@ -1,77 +1,47 @@
-import { ActionError, defineAction } from "@wand/sdk";
-import { z } from "zod";
-import {
-  pickupActions,
-  pickupEdit,
-  pickupState,
-  scheduleEdit,
-} from "./contract.ts";
+import { ActionError, bindTask } from "@wand/sdk";
+import { describePickups, pickupActions } from "./contract.ts";
+import { pickups } from "./task.ts";
 import type { PickupEdit, PickupState, ScheduleEdit } from "./contract.ts";
-import { PickupError, type PickupStore } from "./store.ts";
+import { PickupError, type PickupService } from "./service.ts";
 
-function summary(state: PickupState) {
-  return state.reservations
-    .map(
-      (r) =>
-        `${r.label}: ${r.time}${r.id === state.selectedId ? " (selected)" : ""}`,
-    )
-    .join("\n");
+async function run(operation: () => PickupState | Promise<PickupState>) {
+  try {
+    return await operation();
+  } catch (error) {
+    if (error instanceof PickupError) throw new ActionError(error.message);
+    throw error;
+  }
 }
 
 export function pickupFeature(
-  store: PickupStore,
+  store: PickupService,
   readHtml: () => Promise<string>,
 ) {
-  const change = ({ id }: { id: string }, input: PickupEdit | ScheduleEdit) => {
-    try {
-      return store.change(id, input);
-    } catch (error) {
-      if (error instanceof PickupError) throw new ActionError(error.message);
-      throw error;
-    }
-  };
-  return {
-    views: { pickups: { title: "Pickup reservations", readHtml } },
-    entries: {
-      pickups: {
-        title: "Manage pickups",
-        launch: pickupActions.open,
-        resume: pickupActions.open,
-        view: "pickups",
-        actions: Object.values(pickupActions),
-      },
-    } as const,
-    actions: {
-      [pickupActions.open]: defineAction({
-        description:
-          "Open both lunch reservations for this account. Returns IDs, pickup times, selection and current revision.",
-        effect: "read",
-        permission: "pickup:read",
-        input: z.strictObject({}),
-        output: pickupState,
-        run: (actor) => store.read(actor.id),
-        summarize: summary,
-      }),
-      [pickupActions.select]: defineAction({
-        description:
-          "Select your lunch reservation by ID. Use its current state revision and a new operation UUID.",
-        effect: "write",
-        permission: "pickup:select",
-        input: pickupEdit,
-        output: pickupState,
-        run: change,
-        summarize: summary,
-      }),
-      [pickupActions.reschedule]: defineAction({
-        description:
-          "Move the selected free lunch pickup to an offered time. Supply its exact ID, the latest revision and a new operation UUID.",
-        effect: "write",
-        permission: "pickup:reschedule",
-        input: scheduleEdit,
-        output: pickupState,
-        run: change,
-        summarize: summary,
-      }),
+  const change = ({ id }: { id: string }, input: PickupEdit | ScheduleEdit) =>
+    run(() => store.change(id, input));
+  return bindTask(pickups, {
+    title: "Manage pickups",
+    readHtml,
+    summarize: describePickups,
+    open: {
+      description:
+        "Show the reservation picker so the person can choose. Pass taskId to reopen a specific picker. Omit it only to start a new task.",
+      permission: "pickup:read",
+      run: (actor, { taskId }) => run(() => store.read(actor.id, taskId)),
     },
-  };
+    actions: {
+      [pickupActions.select]: {
+        description:
+          "Select your lunch reservation by ID. Use its taskId, current revision and a new operation UUID.",
+        permission: "pickup:select",
+        run: change,
+      },
+      [pickupActions.reschedule]: {
+        description:
+          "Move a free pickup to the requested time. Only call after read_pickups returns a non-null selectedId. Use that selectedId as reservationId, the same taskId, the latest revision and a new operation UUID.",
+        permission: "pickup:reschedule",
+        run: change,
+      },
+    },
+  });
 }

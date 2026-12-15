@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { create{{pascal}}App } from "../../{{module}}";
+
+test("{{title}} keeps model bytes out of the assistant's task read", async () => {
+  const taskId = crypto.randomUUID();
+  const state = { taskId, revision: 1, summary: "One model" };
+  // Minimal GLB 2.0 asset for the loader contract. Test your own geometry in a host.
+  const glb = "Z2xURgIAAAAwAAAAHAAAAEpTT057ImFzc2V0Ijp7InZlcnNpb24iOiIyLjAifX0g";
+  const loads = [];
+  const app = create{{pascal}}App({
+    read: () => state,
+    load: (_actor, ref) => {
+      loads.push(ref);
+      return glb;
+    },
+  });
+  const user = { id: "customer", permissions: ["{{key}}:read"] };
+  const { open_{{key}}: open, read_{{key}}: read, load_{{key}}: load } = app.actions;
+  assert.deepEqual((await open.invoke(user, {})).data, state);
+  assert.deepEqual((await read.invoke(user, { taskId })).data, state);
+  await assert.rejects(read.invoke(user, {}), /Invalid/);
+  await assert.rejects(load.invoke(user, { taskId }), /Invalid/);
+  await assert.rejects(load.invoke({ ...user, permissions: [] }, { taskId, revision: 1 }), /authorized/);
+  assert.deepEqual(loads, []);
+  const ref = { taskId, revision: 1 };
+  assert.deepEqual((await load.invoke(user, ref)).data, { glb });
+  assert.deepEqual(loads, [ref]);
+  assert.deepEqual(Object.keys(app.actions).sort(), ["load_{{key}}", "open_{{key}}", "read_{{key}}"]);
+  assert.equal(load.visibility, "app");
+  assert.equal(read.visibility, "model");
+});
