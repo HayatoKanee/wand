@@ -374,11 +374,13 @@ test("a failed model load leaves the summary available and refresh recovers the 
 }) => {
   const url = new URL("/api/mcp", baseURL);
   const client = await connect(url, owner, true);
+  const model = z.object({ glb: z.string() });
   const loads: unknown[] = [];
   try {
     const host = await createHost(page, url, (name, args, result) => {
       if (name === "load_shape") {
-        loads.push(args);
+        const { glb } = model.parse(result.structuredContent);
+        loads.push({ args, length: glb.length });
         if (loads.length === 1) result.structuredContent = { glb: "invalid" };
       }
     });
@@ -391,13 +393,16 @@ test("a failed model load leaves the summary available and refresh recovers the 
       host.frame.getByText("Lamp · 18 mm · matte · off"),
     ).toBeVisible();
     await host.frame.getByRole("button", { name: "Refresh" }).click();
-    await expect(
-      host.frame.getByRole("button", { name: "base", exact: true }),
-    ).toBeEnabled();
-    expect(loads).toEqual([
-      { taskId, revision: 0 },
-      { taskId, revision: 0 },
-    ]);
+    const base = host.frame.getByRole("button", { name: "base", exact: true });
+    await expect(base).toBeEnabled();
+    const load = { args: { taskId, revision: 0 }, length: 4 * 1024 * 1024 };
+    expect(loads).toEqual([load, load]);
+
+    await base.press("Enter");
+    await expect
+      .poll(() => host.context())
+      .toEqual({ name: "read_shape", arguments: { taskId }, revision: 1 });
+    await expect(base).toHaveAttribute("aria-pressed", "true");
   } finally {
     await client.close();
   }

@@ -5,7 +5,9 @@ import { partName } from "../../src/interaction-schema.js";
 // Only static, self-contained solids. The product server supplies GLB bytes,
 // never a URL to fetch from a user's browser.
 export async function readModel(data: string) {
-  const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+  const binary = atob(data);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   const view = new DataView(bytes.buffer);
   const word = (offset: number) => view.getUint32(offset, true);
   const size = word(12);
