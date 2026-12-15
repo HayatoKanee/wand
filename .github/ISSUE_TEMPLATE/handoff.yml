@@ -1,0 +1,41 @@
+name: MCP App handoff problem
+description: Report a reproducible problem with selection, drafts, saving or recovery.
+title: "[Handoff] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Replace real records with synthetic ones. Omit credentials, account or task IDs, private URLs, chat transcripts and raw logs.
+        For sensitive findings, [report a vulnerability privately](https://github.com/HayatoKanee/wand/security/advisories/new).
+  - type: input
+    id: environment
+    attributes:
+      label: Wand version and host
+      description: Give the CLI or SDK version or commit and your host and version if known.
+      placeholder: Wand beta.10, local MCP Apps bridge, Chromium
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce this?
+      description: Name the starting state and the steps taken by the person and the assistant. Include a minimal example if possible.
+      placeholder: |
+        Open two test records. Select A in the view.
+        Ask the assistant to rename that record.
+        Reopen both records.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What did you expect and what happened?
+      description: Describe what the view showed, what the assistant said and what the product actually saved. Mention what should have stayed untouched.
+      placeholder: I expected only A to change. The assistant said it succeeded, but both records kept their original names after reopening.
+    validations:
+      required: true
+  - type: textarea
+    id: recovery
+    attributes:
+      label: What happened on refresh or retry?
+      description: If you checked, tell us which value was saved, whether a draft survived and how many changes the service applied.

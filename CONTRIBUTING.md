@@ -85,6 +85,12 @@ chore: bump dependencies
 - Include a clear description of what changed and why
 - Link related issues if applicable
 
+## Join the community
+
+Read the [code of conduct](CODE_OF_CONDUCT.md). Ask setup questions in [Q&A](https://github.com/HayatoKanee/wand/discussions/categories/q-a). If you have an existing product, [try two authenticated workflows](https://github.com/HayatoKanee/wand/discussions/5) and share the first step that got in your way. A short report is useful even if you never open a PR.
+
+Use an issue for a reproducible bug. For handoffs, include the Wand version, host, two synthetic records and what the service saved after reopening. Please keep private data out of public reports and [report vulnerabilities privately](SECURITY.md).
+
 ## License
 
 By contributing, you agree that your contributions will be licensed under the [MIT License](LICENSE).
