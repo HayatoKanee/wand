@@ -356,7 +356,7 @@ packages:
     resolution: {integrity: sha512-N0rFCuH9YoxG9/m61l9MfpJKfmLOVU0em7ipIz6TRgSSkvReLB9vL85GB+yr8Bs5leqpvg96JSwF4ZS1s4viQg==}
 
   '@wand/sdk@file:vendor/wand-sdk-0.1.0-beta.11.tgz':
-    resolution: {integrity: sha512-7IXeyyaUmADNpzmGKoXaaWr6aBIhpHuAi/tw9yWEUlddI/a9E/uJtTRCaV9WPsB8wtI5RWHrc4u8IVvLWFiCuA==, tarball: file:vendor/wand-sdk-0.1.0-beta.11.tgz}
+    resolution: {integrity: sha512-6+j50g5KFDHDOPtoMLug2ihq+PBT0qoNuYKZJs1/PTST1rZkvcVcMFMGNhuRVTuHi98TOjeQAU9MLHUBrbLIHA==, tarball: file:vendor/wand-sdk-0.1.0-beta.11.tgz}
     version: 0.1.0-beta.11
     hasBin: true
     peerDependencies:

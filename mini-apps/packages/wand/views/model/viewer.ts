@@ -23,7 +23,11 @@ type Model = Awaited<ReturnType<typeof readModel>>;
 function lighting(renderer: WebGLRenderer, scene: Scene) {
   const environment = new RoomEnvironment();
   const generator = new PMREMGenerator(renderer);
-  const texture = generator.fromScene(environment, 0.055);
+  // A small map is enough for blurred reflections and reduces first-frame
+  // work on software WebGL. The canvas keeps its full resolution.
+  const texture = generator.fromScene(environment, 0.055, 0.1, 100, {
+    size: 64,
+  });
   generator.dispose();
   environment.dispose();
   scene.environment = texture.texture;
