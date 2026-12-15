@@ -1,15 +1,14 @@
 # Contributing to Wand
 
-Thanks for your interest in contributing to Wand! This guide will help you get set up and familiar with the project.
+## MCP App framework
 
-For the AI mini-app framework, use Node 24 and work in `mini-apps/`. Product teams can try an authenticated workflow, implementers can check the open profile in Rust, and host developers can report interoperability results. [Join the mini-app project](mini-apps/README.md#join-the-project)
+Work in `mini-apps/` with Rust 1.92 or newer, Node 26 or 24 and pnpm 12.8.1. Start with the [local checks](mini-apps/README.md#run-it) and follow the [framework guide](mini-apps/AGENTS.md). Useful contributions include adding a workflow in an existing product, testing a host and validating the open profile. [Join the project](mini-apps/README.md#join-the-project)
 
-## Prerequisites
+## React UI workspace
 
-- **Node.js** 20+
-- **pnpm** 10+
+The following commands apply to the [React UI packages](docs/react-ui.md) at the repository root. Use Node 20 and pnpm 10.28.2 to match their CI setup.
 
-## Setup
+### Setup
 
 ```bash
 # Clone the repo
@@ -17,7 +16,7 @@ git clone https://github.com/HayatoKanee/wand.git
 cd wand
 
 # Install dependencies
-pnpm install
+pnpm install --frozen-lockfile
 
 # Build all packages
 pnpm build

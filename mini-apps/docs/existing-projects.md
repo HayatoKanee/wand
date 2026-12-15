@@ -6,7 +6,7 @@ Use `wand add` inside the TypeScript package that owns the service or routes. Fo
 
 ## Generate one feature
 
-Use Node 26 or 24. Extract the **whole** trusted CLI archive for your platform. Keep the SDK tarball beside `wand`. For example, on Apple silicon, after verifying the release checksums, run these commands from the download directory.
+Use Node 26 or 24. If you [built the CLI from source](../README.md#install-the-cli) and put it on your `PATH` with its SDK, skip the archive step. Otherwise, extract the **whole** trusted CLI archive for your platform. Keep the SDK tarball beside `wand`. For example, on Apple silicon, after verifying the release checksums, run these commands from the download directory.
 
 ```sh
 mkdir wand-bin

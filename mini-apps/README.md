@@ -13,30 +13,77 @@ The developer decides which actions a person, the assistant or both can use. The
 
 ## Run it
 
-**Existing project** · [Run `wand add orders`](docs/existing-projects.md) in a TypeScript package. Connect one authorized read to a text tool and a refreshable view. If you have an MCP server, register the app before connecting the transport.
-
-```ts
-import { registerWandApp } from "@wand/sdk/mcp";
-import { createOrdersApp } from "./src/wand/orders.js";
-
-registerWandApp(server, createOrdersApp(readOrders), resolveActor);
-```
-
-You supply `readOrders` and `resolveActor`. If you have an HTTP router, [mount the Node handler](docs/existing-projects.md#have-an-http-service) on a route instead.
-
-**New project** · [Run `wand init my-app`](examples/lunch/README.md) with the matching starter. The beta.7 candidate uses Node 26 or 24 and pnpm to build. The compiled app runs without Node, npm or a Rust toolchain.
-
-**Framework contributors** work in `mini-apps/` in the public repository. Use Rust 1.92 or newer, the Node version in [`.node-version`](.node-version) and [pnpm 12.8.1](https://pnpm.io/installation).
+The public repository contains two workspaces. Run these commands in `mini-apps/` with Rust 1.92 or newer, [Node 26](.node-version) or Node 24, and [pnpm 12.8.1](https://pnpm.io/installation).
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm verify
 target/debug/wand inspect examples/lunch/.wand/app.wand
+```
+
+`pnpm verify` builds the SDK and Rust executable, compiles the app and checks seven MCP tools and two entries. The server uses a temporary account and an in-memory database. `inspect` prints the catalog, including the names and schemas the assistant sees. Only inspect trusted app bundles.
+
+## Install the CLI
+
+**From source** · After `pnpm verify`, run these commands in `mini-apps/`. The CLI looks for a matching SDK and starter beside its executable.
+
+```sh
+pnpm beta:pack .wand/bin
+cp target/debug/wand .wand/bin/
+export PATH="$PWD/.wand/bin:$PATH"
+wand --version
+```
+
+**From a packaged build** · When a [GitHub prerelease](https://github.com/HayatoKanee/wand/releases) is available, download the CLI for your platform, `SHA256SUMS` and, for a new project, the matching starter. Check the downloads against the release checksums. Extract the entire CLI archive into its own directory on your `PATH`. Keep the SDK tarball there. Put the starter beside the executable or pass its path to `wand init --starter`. The [Apple silicon example](examples/lunch/README.md#install-the-starter) also works with the corresponding Linux arm64 or x64 archive.
+
+### New app
+
+From a directory outside this workspace, create and verify a standalone app.
+
+```sh
+wand init my-app
+cd my-app
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm verify
+wand inspect
+```
+
+The [starter guide](examples/lunch/README.md) covers connecting a host, adding a task and serving the compiled app with Rust.
+
+### Existing project
+
+Run these commands inside your TypeScript package.
+
+```sh
+wand add orders --dry-run
+wand add orders
+node --test test/wand/orders.test.mjs
+```
+
+Wand generates a read-only feature and a test with a synthetic account. The product supplies the actual service and authentication. Before connecting an existing MCP server, register the app in its setup code.
+
+```ts
+import { registerWandApp } from "@wand/sdk/mcp";
+import { createOrdersApp } from "./src/wand/orders.js";
+
+const app = createOrdersApp(readOrders);
+registerWandApp(server, app, resolveActor);
+```
+
+This example uses NodeNext output paths. The CLI prints the generated source path for your package. [Follow the integration guide](docs/existing-projects.md) to connect a read, include `app.instructions` in server guidance, or serve the same app from a Node route.
+
+## Connect a host
+
+For the **source checkout**, run these commands in `mini-apps/` after verification.
+
+```sh
 pnpm setup
 pnpm dev
 ```
 
-`pnpm verify` builds the SDK, server and starter and exercises MCP in memory. It works before you create a local account. Configure your host's private bearer credential using `examples/lunch/.wand/identities.json`. Connect over Streamable HTTP to `http://127.0.0.1:3000/api/mcp`. The public [app profile](http://127.0.0.1:3000/api/profile) describes the available tasks. A text client can use tools. A compatible MCP Apps host can also display the sandboxed views.
+Connect a host that can reach `http://127.0.0.1:3000/api/mcp` over Streamable HTTP. Configure its private bearer credential using `examples/lunch/.wand/identities.json`. Keep the token out of prompts. The [public profile](http://127.0.0.1:3000/api/profile) lists the tasks. MCP Apps hosts retrieve the sandboxed views over MCP. Text clients can call the tools directly. A remote host needs a reachable, authenticated endpoint.
+
+For an app created with `wand init`, follow the [standalone instructions](examples/lunch/README.md#connect-an-assistant). Both setups support the [pickup handoff](examples/lunch/README.md#try-the-handoff).
 
 ## What an app author writes
 
