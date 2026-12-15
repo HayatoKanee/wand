@@ -51,7 +51,9 @@ Target `main` and keep the change focused on one outcome. A prior issue or discu
 - List the revision, commands, host or runtime you tested and anything you could not verify. For a handoff, show which record changed, which stayed untouched and what a retry returned.
 - Keep credentials, customer data and private URLs out of reports. First-time fork contributions may wait for a maintainer to start CI.
 
-A maintainer other than the author reviews the final revision. Merging and publishing are separate decisions. By contributing, you agree to license your work under the [MIT License](LICENSE).
+All changes to `main` go through a pull request. While Wand has one maintainer, that maintainer can merge their own PR after reviewing the final diff and confirming CI passed on that revision. Publishing a beta still requires another maintainer to approve the final PR commit.
+
+By contributing, you agree to license your work under the [MIT License](LICENSE).
 
 ## For reviewers
 
