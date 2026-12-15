@@ -8,6 +8,13 @@ The server owns durable state. In profile 0.1, the output of the resume action i
 
 The first adapter uses MCP Apps. It attaches a standard UI resource to each launch tool and returns a text result alongside validated structured data. Clients that only support tools can use that text result. A host that renders the view supplies sandboxing and a bridge for tool calls.
 
-Independent validators can run the JSON files distributed under `fixtures/`. The `valid.json` manifest passes both stages. `invalid-empty-entries.json` fails JSON Schema validation. `invalid-view-reference.json` passes JSON Schema validation and fails the entry-to-view reference check. [Conformance fixtures](../packages/wand/fixtures)
+Run the [conformance fixtures](../packages/wand/fixtures) in two steps. Check each JSON file against the schema, then check references and action rules. A structurally valid action can still be unsuitable for resuming a task.
+
+| Fixture                                                                              | JSON Schema | Profile result                              |
+| ------------------------------------------------------------------------------------ | ----------- | ------------------------------------------- |
+| [valid.json](../packages/wand/fixtures/valid.json)                                   | Pass        | Accept the saved pickup.                    |
+| [invalid-empty-entries.json](../packages/wand/fixtures/invalid-empty-entries.json)   | Fail        | Reject the empty entry list.                |
+| [invalid-view-reference.json](../packages/wand/fixtures/invalid-view-reference.json) | Pass        | Reject the unknown view.                    |
+| [invalid-write-resume.json](../packages/wand/fixtures/invalid-write-resume.json)     | Pass        | Reject the write used to resume the pickup. |
 
 The SDK preserves a committed write's validated result if formatting its summary fails. A text-only client receives a confirmation and can reopen the task. The fallback keeps structured fields out of the transcript. Backends own operation identity and receipt storage. [Schema tests](../packages/wand/test/profile.test.mjs) · [Consumer tests](../tests/lunch.spec.ts)
