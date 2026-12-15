@@ -69,6 +69,9 @@ pub enum Effect {
 pub struct Access {
     permission: String,
     approval: Approval,
+    // Derived from the validated descriptor. This affects result size only.
+    #[serde(skip)]
+    view_read: bool,
 }
 
 #[derive(Deserialize)]
@@ -97,6 +100,8 @@ pub struct Invocation<'a> {
     name: &'a str,
     actor: &'a Actor,
     args: Map<String, Value>,
+    #[serde(skip)]
+    pub view_read: bool,
 }
 
 impl<'a> Invocation<'a> {
@@ -115,7 +120,12 @@ impl<'a> Invocation<'a> {
         if !matches!(rule.approval, Approval::None) {
             return Err(Rejection::Denied("This action requires verified approval."));
         }
-        Ok(Self { name, actor, args })
+        Ok(Self {
+            name,
+            actor,
+            args,
+            view_read: rule.view_read,
+        })
     }
 }
 
@@ -134,11 +144,15 @@ pub enum Outcome {
 impl Descriptor {
     pub fn validate(&self) -> Result<Profile> {
         wand_check::validate(&self.profile).map_err(anyhow::Error::msg)?;
-        let profile: Profile = serde_json::from_value(self.profile.clone())?;
+        let mut profile: Profile = serde_json::from_value(self.profile.clone())?;
         ensure!(
             profile.actions.keys().eq(self.visibility.keys()),
             "Tool visibility must match the action names"
         );
+        for (name, action) in &mut profile.actions {
+            action.access.view_read = matches!(action.effect, Effect::Read)
+                && matches!(self.visibility[name], Visibility::App);
+        }
         if let Some(text) = &self.instructions {
             ensure!(
                 !text.trim().is_empty() && text.encode_utf16().count() <= 4096,
@@ -198,6 +212,43 @@ mod tests {
             serde_json::to_value(call("open").unwrap()).unwrap(),
             json!({"name":"open", "actor":{"id":"reader","permissions":["read"]}, "args":args})
         );
+    }
+
+    #[test]
+    fn only_view_reads_get_the_larger_result_budget() {
+        let mut profile: Value =
+            serde_json::from_str(include_str!("../../../packages/wand/fixtures/valid.json"))
+                .unwrap();
+        let read = profile["actions"]["open"].clone();
+        profile["actions"]["load"] = read.clone();
+        profile["actions"]["save"] = read;
+        profile["actions"]["save"]["effect"] = json!("write");
+        profile["entries"]["pickup"]["actions"] = json!(["open", "load", "save"]);
+        let app = Descriptor {
+            profile,
+            instructions: None,
+            visibility: BTreeMap::from([
+                ("open".into(), Visibility::Both),
+                ("load".into(), Visibility::App),
+                ("save".into(), Visibility::App),
+            ]),
+        };
+        let rules = app
+            .validate()
+            .unwrap()
+            .actions
+            .into_iter()
+            .map(|(name, action)| (name, action.access))
+            .collect();
+        let actor = Actor {
+            id: "reader".into(),
+            permissions: vec!["pickup:read".into()],
+        };
+        for name in ["open", "load", "save"] {
+            let args = Map::from_iter([("view_read".into(), json!(true))]);
+            let call = Invocation::authorize(&rules, name, &actor, args).unwrap();
+            assert_eq!(call.view_read, name == "load");
+        }
     }
 
     #[test]

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { defineApp } from "../dist/index.js";
 import { defineForm } from "../dist/form.js";
 import { defineModel } from "../dist/model.js";
-import { interactionTask } from "../dist/interaction-schema.js";
+import { interactionTask, modelPayload } from "../dist/interaction-schema.js";
 import { connectTask } from "../dist/task-controller.js";
 
 const identity = { id: "example.studio", title: "Studio", version: "1.0.0" };
@@ -64,6 +64,27 @@ test("built-in tool names fit the profile limit and register only supported acti
     `select_${model.name}`,
   ]);
   assert.throws(() => defineModel({ ...model, name: model.name + "m" }), /57/);
+});
+
+test("only integer fields round fractional limits inward, including negative limits", async () => {
+  for (const integer of [true, false]) {
+    const thickness = { ...fields.thickness, integer, min: -2.5, max: 9.5 };
+    const form = defineForm({ ...feature, fields: { ...fields, thickness } });
+    const app = defineApp({ ...identity, features: [form] });
+    const schema =
+      app.profile.actions.save_design.inputSchema.properties.values;
+    assert.equal(schema.properties.thickness.minimum, integer ? -2 : -2.5);
+    assert.equal(schema.properties.thickness.maximum, integer ? 9 : 9.5);
+    const save = (n) =>
+      form.actions.save_design.invoke(user, {
+        ...edit,
+        values: { ...values, thickness: n },
+      });
+    await save(-2);
+    if (integer) await assert.rejects(save(1.5), /Invalid/);
+    else await save(1.5);
+    assert.equal(thickness.min, -2.5);
+  }
 });
 
 test("a single field declaration controls the view, validation, and model input schema", async () => {
@@ -144,6 +165,7 @@ test("trusted labels are encoded as data and field declarations fail early", asy
     { constructor: fields.lit },
     { unrecognized: { type: "date", label: "Date" } },
     { n: { ...fields.thickness, min: 60 } },
+    { n: { ...fields.thickness, min: 0.2, max: 0.8 } },
     { a: { ...fields.finish, options: ["A", "A"] } },
   ])
     assert.throws(() => defineForm({ ...feature, fields: invalid }));
@@ -237,6 +259,16 @@ test("model bytes are requested separately by the authorized view at an exact re
     load: () => "a URL or a path",
   });
   await assert.rejects(wrong.actions.load_design.invoke(reader, ref));
+});
+
+test("encoded models accept standard padding and reject oversize or invalid data", () => {
+  const encoded = "Z2xURgIAAA" + "A".repeat(22);
+  const valid = (glb) => modelPayload.safeParse({ glb }).success;
+  for (const tail of ["AAAA", "AAA=", "AA=="]) assert.ok(valid(encoded + tail));
+  for (const tail of ["A", "A===", "AA=A", "AA_A", "AA\nA", "AAAA===="])
+    assert.ok(!valid(encoded + tail));
+  assert.ok(!valid("a".repeat(32)));
+  assert.ok(!valid(encoded + "A".repeat(4 * 1024 * 1024 - encoded.length + 4)));
 });
 
 test("selection stays app-only, while shared draft edits include a part and an operation ID", async () => {

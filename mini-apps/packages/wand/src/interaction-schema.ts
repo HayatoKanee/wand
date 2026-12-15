@@ -15,13 +15,24 @@ const field = z.discriminatedUnion("type", [
     label,
     maxLength: z.int().min(1).max(4000).optional(),
   }),
-  z.strictObject({
-    type: z.literal("number"),
-    label,
-    min: z.number().optional(),
-    max: z.number().optional(),
-    integer: z.boolean().optional(),
-  }),
+  z
+    .strictObject({
+      type: z.literal("number"),
+      label,
+      min: z.number().optional(),
+      max: z.number().optional(),
+      integer: z.boolean().optional(),
+    })
+    .overwrite((spec) => {
+      // HTML steps start at min. Use the same integer bounds for the view
+      // and the tool schema, including when a product supplies fractional limits.
+      if (!spec.integer) return spec;
+      return {
+        ...spec,
+        min: spec.min === undefined ? undefined : Math.ceil(spec.min),
+        max: spec.max === undefined ? undefined : Math.floor(spec.max),
+      };
+    }),
   z.strictObject({
     type: z.literal("select"),
     label,
@@ -99,14 +110,31 @@ function validator(spec: z.output<typeof field>) {
 }
 
 export const partName = z.string().min(1).max(128);
+const glbHeader = "Z2xURgIAAA";
+const modelLimit = 4 * 1024 * 1024;
+
+// QuickJS retains backtracking state for a greedy match over the entire file.
+// Find the first non-alphabet character and allow only trailing padding.
+function isEncodedModel(data: string) {
+  if (
+    data.length > modelLimit ||
+    data.length % 4 !== 0 ||
+    !data.startsWith(glbHeader)
+  )
+    return false;
+  const end = data.search(/[^A-Za-z0-9+/]/);
+  if (end === -1) return true;
+  return end >= data.length - 2 && /^={1,2}$/.test(data.slice(end));
+}
+
 export const modelPayload = z.strictObject({
   // A binary glTF 2 header in standard base64. QuickJS has no global atob.
   glb: z
     .string()
     .min(28)
-    .max(4 * 1024 * 1024)
-    .regex(/^Z2xURgIAAA[A-Za-z0-9+/]+={0,2}$/)
-    .refine((data) => data.length % 4 === 0),
+    .max(modelLimit)
+    .refine(isEncodedModel)
+    .meta({ pattern: `^${glbHeader}[A-Za-z0-9+/]+={0,2}$` }),
 });
 
 /** Reconstruct the same strict task and write schemas on both sides. */

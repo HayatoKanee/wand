@@ -148,6 +148,8 @@ The edit template defaults to `visibility: "app"`. To allow the assistant to sub
 
 ## Use a standalone form
 
+For whole numbers, set `integer: true`. An inclusive range of `0.5` to `9.5` then allows integers from 1 through 9. The view and the tool schema use those same limits. Wand rejects a range with no possible integer when the app is defined. Leave `integer` unset to allow fractions.
+
 ```ts
 import { defineForm } from "@wand/sdk/form";
 

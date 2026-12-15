@@ -38,13 +38,14 @@ wand serve .wand/app.wand --identities-file .wand/identities.json --db .wand/app
 
 Each action gets a fresh QuickJS context. Use synchronous work or promises that can settle without an external event loop. Node modules, native add-ons, timers, outbound networking, environment variables and arbitrary file paths are unavailable to app code. Use the [Node adapter](../../packages/wand/src/mcp.ts) for a service with those dependencies.
 
-| Limit     | Scope                                                                            |
-| --------- | -------------------------------------------------------------------------------- |
-| 16 MiB    | Bundle size and total resolved view bytes, checked separately                    |
-| 64 MiB    | JS heap per evaluation                                                           |
-| 3 seconds | Per invocation including queue time, with cooperative JS and SQLite interruption |
-| 16        | Pending calls, in addition to the active call                                    |
-| 1 MiB     | Serialized action result and each SQL query result, checked separately           |
+| Limit         | Scope                                                                                                                 |
+| ------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 16 MiB        | Bundle size and total resolved view bytes, checked separately                                                         |
+| 64 MiB        | JS heap per evaluation                                                                                                |
+| 3 seconds     | Per invocation including queue time, with cooperative JS and SQLite interruption                                      |
+| 16            | Pending calls, in addition to the active call                                                                         |
+| 1 MiB         | Each SQL query result, each write result and each model-visible read result, checked separately                       |
+| 4 MiB + 1 KiB | Serialized result for a read with `visibility: "app"`. A 4 MiB encoded model fits with its JSON envelope and summary. |
 
 Use explicit transactions. The worker rolls back a transaction left open by an error or interrupt. A completed commit survives a lost response. Persist the receipt with the write and use the same operation ID for retries. A timeout can leave a caller unsure whether the write committed.
 

@@ -19,6 +19,9 @@ use std::{
 use tokio::sync::{mpsc, oneshot};
 
 const BUNDLE_LIMIT: u64 = 16 * 1024 * 1024;
+const RESULT_LIMIT: usize = 1024 * 1024;
+// A view-only read can return a 4 MiB base64 asset plus its JSON envelope.
+const VIEW_READ_LIMIT: usize = 4 * 1024 * 1024 + 1024;
 const CALL_BUDGET: Duration = Duration::from_secs(3);
 const QUEUE_SIZE: usize = 16;
 
@@ -114,6 +117,7 @@ impl Bundle {
         db: Rc<Connection>,
         input: String,
         deadline: Instant,
+        result_limit: usize,
     ) -> Result<Outcome> {
         let response = self.evaluate(deadline, |ctx, host, app| {
             if app.get::<_, String>("descriptor")? != raw {
@@ -144,7 +148,7 @@ impl Bundle {
             let invoke: Function = app.get("invoke")?;
             invoke.call::<_, Promise>((input,))?.finish::<String>()
         })?;
-        ensure!(response.len() <= 1024 * 1024, "action result too large");
+        ensure!(response.len() <= result_limit, "action result too large");
         Ok(serde_json::from_str(&response)?)
     }
 }
@@ -158,6 +162,7 @@ pub struct Description {
 
 struct Call {
     input: String,
+    result_limit: usize,
     deadline: Instant,
     reply: oneshot::Sender<Result<Outcome>>,
 }
@@ -179,7 +184,13 @@ impl Runner {
                         continue;
                     }
                     let result = storage::scoped(&db, call.deadline, || {
-                        bundle.invoke(&raw, db.clone(), call.input, call.deadline)
+                        bundle.invoke(
+                            &raw,
+                            db.clone(),
+                            call.input,
+                            call.deadline,
+                            call.result_limit,
+                        )
                     });
                     let _ = call.reply.send(result);
                 }
@@ -193,6 +204,11 @@ impl Runner {
         self.0
             .try_send(Call {
                 input: serde_json::to_string(&input)?,
+                result_limit: if input.view_read {
+                    VIEW_READ_LIMIT
+                } else {
+                    RESULT_LIMIT
+                },
                 deadline,
                 reply,
             })
@@ -263,6 +279,31 @@ mod tests {
     }
 
     #[test]
+    fn serialized_results_are_bounded_even_for_view_reads() {
+        let bundle = fixture(
+            r#"return JSON.stringify({data: {asset: "A".repeat(Number(input))}, text: "Loaded"});"#,
+        );
+        let raw = bundle.inspect().unwrap().raw;
+        let db = Rc::new(storage::open(Path::new(":memory:")).unwrap());
+        let load = |bytes: usize, limit| {
+            bundle.invoke(
+                &raw,
+                db.clone(),
+                bytes.to_string(),
+                Instant::now() + CALL_BUDGET,
+                limit,
+            )
+        };
+        assert!(load(4 * 1024 * 1024, VIEW_READ_LIMIT).is_ok());
+        for limit in [RESULT_LIMIT, VIEW_READ_LIMIT] {
+            // The JSON envelope is included in the budget.
+            assert!(
+                matches!(load(limit, limit), Err(error) if error.to_string() == "action result too large")
+            );
+        }
+    }
+
+    #[test]
     fn a_timed_out_action_cannot_leak_an_incomplete_write() {
         let bundle = fixture(
             r#"
@@ -280,7 +321,7 @@ mod tests {
         let call = |input: &str, budget: Duration| {
             let deadline = Instant::now() + budget;
             storage::scoped(&db, deadline, || {
-                bundle.invoke(&raw, db.clone(), input.into(), deadline)
+                bundle.invoke(&raw, db.clone(), input.into(), deadline, RESULT_LIMIT)
             })
         };
         assert!(call("timeout", Duration::from_millis(50)).is_err());
@@ -297,8 +338,15 @@ mod tests {
         assert!(missing.inspect().is_err());
         let bundle = fixture(r#"return '{"data":{},"text":"done","error":"failed"}'"#);
         let db = Rc::new(storage::open(Path::new(":memory:")).unwrap());
-        let invoke =
-            |raw| bundle.invoke(raw, db.clone(), String::new(), Instant::now() + CALL_BUDGET);
+        let invoke = |raw| {
+            bundle.invoke(
+                raw,
+                db.clone(),
+                String::new(),
+                Instant::now() + CALL_BUDGET,
+                RESULT_LIMIT,
+            )
+        };
         let error = invoke("{}").unwrap_err();
         assert!(error.to_string().contains("App definition changed"));
         assert!(invoke(&bundle.inspect().unwrap().raw).is_err());

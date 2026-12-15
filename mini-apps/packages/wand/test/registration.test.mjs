@@ -9,6 +9,8 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { defineAction, defineApp } from "../dist/index.js";
 import { createMcpHandlerForApp, registerWandApp } from "../dist/mcp.js";
+import { defineModel } from "../dist/model.js";
+import { testModel } from "../../../tests/fixtures/model.mjs";
 
 const owner = { id: "alex", permissions: ["account:read"] };
 const uri = "ui://shop.account/account.html";
@@ -83,6 +85,33 @@ async function checkOriginal(client) {
     { type: "text", text: "1" },
   ]);
 }
+
+test("the Node adapter returns the full 4 MiB encoded model only on a view read", async (t) => {
+  const glb = testModel();
+  assert.equal(glb.length, 4 * 1024 * 1024);
+  const taskId = crypto.randomUUID();
+  const model = defineModel({
+    name: "design",
+    title: "Design",
+    permission: "account:read",
+    read: () => ({ taskId, revision: 0, summary: "Two parts" }),
+    load: () => glb,
+  });
+  const app = defineApp({
+    id: "studio.design",
+    title: "Studio",
+    version: "1.0.0",
+    features: [model],
+  });
+  const server = catalog();
+  registerWandApp(server, app, () => owner);
+  const client = await connect(t, server);
+  const opened = await call(client, "open_design");
+  assert.equal(opened.structuredContent.taskId, taskId);
+  assert.ok(!("glb" in opened.structuredContent));
+  const result = await call(client, "load_design", { taskId, revision: 0 });
+  assert.ok(result.structuredContent?.glb === glb);
+});
 
 test("HTTP rejects failed and malformed authentication before dispatch", async () => {
   const request = new Request("https://shop.example/mcp", { method: "POST" });

@@ -173,12 +173,17 @@ test("a form submits once, recovers a lost reply and asks the host only on a cli
     const initial = await host.open(client, "draft");
     const taskId = saved.parse(initial.structuredContent).taskId;
     await frame.getByLabel("Draft name").fill("Desk");
-    await frame.getByLabel("Size (mm)").fill("51");
+    const size = frame.getByLabel("Size (mm)");
+    await expect(size).toHaveAttribute("min", "1");
+    await expect(size).toHaveAttribute("max", "50");
     const save = frame.getByRole("button", { name: "Save changes" });
-    await save.click();
-    await expect(frame.locator("input:invalid")).toHaveCount(1);
-    expect(calls).toHaveLength(0);
-    await frame.getByLabel("Size (mm)").fill("9");
+    for (const value of ["1.5", "51"]) {
+      await size.fill(value);
+      await save.click();
+      await expect(frame.locator("input:invalid")).toHaveCount(1);
+      expect(calls).toHaveLength(0);
+    }
+    await size.fill("9");
     await frame.getByLabel("Finish").selectOption("brushed");
     await frame.getByLabel("Light on").check();
     expect(calls).toHaveLength(0);

@@ -1,7 +1,9 @@
-// Two named triangles. Keep renderer tests independent of a CAD engine.
+// The native browser tests and the Node adapter load the same two triangles.
+// Reserve a full 3 MiB GLB so its base64 string is exactly the 4 MiB limit.
 export function testModel() {
   const positions = [-1, -1, 0, 1, -1, 0, 0, 1, 0];
-  const data = Buffer.alloc(positions.length * 4);
+  const headerBytes = 1024;
+  const data = Buffer.alloc(3 * 1024 * 1024 - headerBytes - 28);
   positions.forEach((value, i) => data.writeFloatLE(value, i * 4));
   const json = JSON.stringify({
     asset: { version: "2.0" },
@@ -13,7 +15,7 @@ export function testModel() {
     ],
     meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
     buffers: [{ byteLength: data.length }],
-    bufferViews: [{ buffer: 0, byteLength: data.length }],
+    bufferViews: [{ buffer: 0, byteLength: positions.length * 4 }],
     accessors: [
       {
         bufferView: 0,
@@ -25,7 +27,7 @@ export function testModel() {
       },
     ],
   });
-  const header = Buffer.from(json.padEnd(Math.ceil(json.length / 4) * 4));
+  const header = Buffer.from(json.padEnd(headerBytes));
   const words = (...values) => {
     const bytes = Buffer.alloc(values.length * 4);
     values.forEach((v, i) => bytes.writeUInt32LE(v, i * 4));

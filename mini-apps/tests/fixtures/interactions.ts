@@ -8,7 +8,13 @@ import { partsFeature } from "../wand/parts.ts";
 
 const fields = {
   name: { type: "text", label: "Draft name", maxLength: 40 },
-  size: { type: "number", label: "Size (mm)", min: 1, max: 50, integer: true },
+  size: {
+    type: "number",
+    label: "Size (mm)",
+    min: 0.5,
+    max: 50.5,
+    integer: true,
+  },
   finish: { type: "select", label: "Finish", options: ["matte", "brushed"] },
   lit: { type: "checkbox", label: "Light on" },
 } as const;
