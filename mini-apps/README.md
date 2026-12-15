@@ -62,7 +62,7 @@ wand add orders
 node --test test/wand/orders.test.mjs
 ```
 
-Wand generates a read-only feature and a test with a synthetic account. The product supplies the actual service and authentication. Before connecting an existing MCP server, register the app in its setup code.
+Wand generates a read-only feature and a test with a synthetic account. Your [`readOrders(actor)` function](docs/existing-projects.md#connect-your-product-read) returns an object such as `{ summary: "In transit" }`. Use `resolveActor` to identify the caller on each request. Register the app before connecting your MCP server.
 
 ```ts
 import { registerWandApp } from "@wand/sdk/mcp";

@@ -45,7 +45,7 @@ Choose a [model or form](mini-apps/docs/interactions.md) for an existing product
 | [Existing TypeScript service](mini-apps/docs/existing-projects.md#have-an-http-service) | `wand add orders`  | Your Node router serves the MCP endpoint.              |
 | [Existing MCP server](mini-apps/docs/existing-projects.md#already-have-an-mcp-server)   | `wand add orders`  | `registerWandApp` adds tools and views to your server. |
 
-For example, `wand add orders` generates a read-only feature and a test. Supply an authorized product read and a function that resolves the current account. Register the app before connecting your MCP server.
+For example, `wand add orders` generates a read-only feature and a test. Your [`readOrders(actor)` function](mini-apps/docs/existing-projects.md#connect-your-product-read) returns `{ summary: "In transit" }` with optional `details`. Resolve the current account on each request. Register the app before connecting your MCP server.
 
 ```ts
 import { registerWandApp } from "@wand/sdk/mcp"
