@@ -1,0 +1,6 @@
+{
+  "valid.json": "accept",
+  "invalid-empty-entries.json": "empty-entries",
+  "invalid-view-reference.json": "unknown-view",
+  "invalid-write-resume.json": "invalid-resume"
+}

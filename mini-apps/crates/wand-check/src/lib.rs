@@ -60,27 +60,42 @@ mod tests {
 
     #[test]
     fn published_fixtures_fail_at_the_expected_stage() {
-        validate(&example()).unwrap();
-        let empty = serde_json::from_str(include_str!(
-            "../../../packages/wand/fixtures/invalid-empty-entries.json"
+        use std::{collections::BTreeMap, fs, path::Path};
+
+        let mut cases: BTreeMap<String, String> = serde_json::from_str(include_str!(
+            "../../../packages/wand/test/profile-cases.json"
         ))
         .unwrap();
-        assert!(
-            validate(&empty)
-                .unwrap_err()
-                .starts_with("invalid structure")
-        );
-        let unknown = serde_json::from_str(include_str!(
-            "../../../packages/wand/fixtures/invalid-view-reference.json"
-        ))
-        .unwrap();
-        assert!(validate(&unknown).unwrap_err().contains("unknown view"));
-        let write = serde_json::from_str(include_str!(
-            "../../../packages/wand/fixtures/invalid-write-resume.json"
-        ))
-        .unwrap();
-        assert!(SCHEMA.is_valid(&write));
-        assert!(validate(&write).unwrap_err().contains("for resume"));
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/wand/fixtures");
+        for entry in fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_none_or(|ext| ext != "json") {
+                continue;
+            }
+            let file = path.file_name().unwrap().to_str().unwrap();
+            let expected = cases
+                .remove(file)
+                .unwrap_or_else(|| panic!("Unregistered fixture {file}"));
+            let fixture: Value = serde_json::from_slice(&fs::read(&path).unwrap())
+                .unwrap_or_else(|error| panic!("{file} {error}"));
+            let (structural, error) = match expected.as_str() {
+                "accept" => (true, None),
+                "empty-entries" => (false, Some("invalid structure")),
+                "unknown-view" => (true, Some("unknown view")),
+                "invalid-resume" => (true, Some("for resume")),
+                _ => panic!("Unknown expectation for {file}"),
+            };
+            assert_eq!(SCHEMA.is_valid(&fixture), structural, "{file}");
+            let result = validate(&fixture);
+            match error {
+                Some(message) => assert!(
+                    result.as_ref().is_err_and(|error| error.contains(message)),
+                    "{file} expected {expected}, got {result:?}"
+                ),
+                None => assert!(result.is_ok(), "{file} {result:?}"),
+            }
+        }
+        assert!(cases.is_empty(), "Missing profile fixtures {cases:?}");
     }
 
     #[test]

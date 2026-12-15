@@ -22,7 +22,7 @@ For a first change, compare [a valid pickup](mini-apps/packages/wand/fixtures/va
 
 | If you change | Check |
 | --- | --- |
-| A profile rule | Add a [fixture](mini-apps/packages/wand/fixtures), its [expected result](mini-apps/packages/wand/test/profile.test.mjs) and the [rule](mini-apps/docs/mini-app-profile.md). Run `pnpm schema` if the schema changes. Exercise the same case with `cargo test --locked -p wand-check`. |
+| A profile rule | Add a [fixture](mini-apps/packages/wand/fixtures), its [expected result](mini-apps/packages/wand/test/profile-cases.json) and the [rule](mini-apps/docs/mini-app-profile.md). Run `pnpm schema` if the schema changes. Run `cargo test --locked -p wand-check`. Both validators use the same case list. |
 | An SDK or app behavior | Add a regression test. Run `pnpm lint`, `pnpm typecheck` and `pnpm test` in `mini-apps/`. |
 | Rust runtime or CLI | Run `cargo fmt --all --check`, `cargo clippy --workspace --locked --all-targets -- -D warnings` and `cargo test --workspace --locked`. |
 | A view, tool or package boundary | Install Chromium with `pnpm exec playwright install chromium`, then run `pnpm test:e2e`. |
@@ -55,4 +55,8 @@ A maintainer other than the author reviews the final revision. Merging and publi
 
 ## For reviewers
 
-Check the behavior on the final revision. Ask which rule belongs in the framework, which existing calls must keep working and what an app author needs to write. Review the evidence for each affected workspace. The checks for a PR into `main` are `build-and-test` for the root and `framework-checks` for MCP Apps. Follow the [release decision](mini-apps/docs/release.md#release-decision) for a GitHub prerelease.
+- **Small core.** Which applications need this rule? Keep product decisions in the app.
+- **Stable contracts.** Which existing calls and saved tasks must keep working? Look for a regression test or a migration.
+- **Excellent developer experience.** Can an app author use the smallest example from a clean install? Check what they need to write.
+
+Review the final revision in each affected workspace. The checks for a PR into `main` are `build-and-test` for the root and `framework-checks` for MCP Apps. Follow the [release decision](mini-apps/docs/release.md#release-decision) for a GitHub prerelease.

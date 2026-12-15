@@ -12,6 +12,8 @@ MCP server instructions, view resource URIs, tool visibility and model context n
 
 Run the [conformance fixtures](../packages/wand/fixtures) in two steps. Check each JSON file against the schema, then check references and action rules. A structurally valid action can still be unsuitable for resuming a task.
 
+To add a case, save a JSON manifest under `packages/wand/fixtures/` and register its filename and [expected result](../packages/wand/test/profile-cases.json). Run `pnpm --filter @wand/sdk test` and `cargo test --locked -p wand-check` from the same workspace. Both suites read this list.
+
 | Fixture                                                                              | JSON Schema | Profile result                              |
 | ------------------------------------------------------------------------------------ | ----------- | ------------------------------------------- |
 | [valid.json](../packages/wand/fixtures/valid.json)                                   | Pass        | Accept the saved pickup.                    |

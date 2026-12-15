@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
+import profileCases from "./profile-cases.json" with { type: "json" };
 import {
   Client,
   StreamableHTTPClientTransport,
@@ -122,24 +123,26 @@ test("the exported schema independently validates the derived profile", () => {
 
 test("published profile fixtures fail at the expected stage", async () => {
   const fixtures = new URL("../fixtures/", import.meta.url);
-  const cases = {
-    "valid.json": { schema: true },
-    "invalid-empty-entries.json": { schema: false, error: /entry point/ },
-    "invalid-view-reference.json": { schema: true, error: /unknown view/ },
-    "invalid-write-resume.json": {
-      schema: true,
-      error: /resume through a read action/,
-    },
+  const expectations = {
+    accept: { schema: true },
+    "empty-entries": { schema: false, error: /entry point/ },
+    "unknown-view": { schema: true, error: /unknown view/ },
+    "invalid-resume": { schema: true, error: /resume through a read action/ },
   };
   const files = (await readdir(fixtures)).filter((name) =>
     name.endsWith(".json"),
   );
   assert.deepEqual(
     files.sort(),
-    Object.keys(cases).sort(),
+    Object.keys(profileCases).sort(),
     "Check every published fixture",
   );
-  for (const [file, { schema, error }] of Object.entries(cases)) {
+  for (const [file, expected] of Object.entries(profileCases)) {
+    assert.ok(
+      Object.hasOwn(expectations, expected),
+      `Unknown expectation for ${file}`,
+    );
+    const { schema, error } = expectations[expected];
     const fixture = JSON.parse(await readFile(new URL(file, fixtures), "utf8"));
     assert.equal(checkSchema(fixture), schema, file);
     const validate = () => validateProfile(fixture);

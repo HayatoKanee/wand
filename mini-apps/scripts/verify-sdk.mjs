@@ -34,7 +34,14 @@ export async function verifySdk(release, consumer, pnpm) {
   const packageRoot = await realpath(join(consumer, "node_modules/@wand/sdk"));
   const installed = createRequire(join(packageRoot, "package.json"));
   const source = new URL("../packages/wand/", import.meta.url);
-  const fixtures = await readdir(new URL("fixtures/", source));
+  const fixtureNames = async (dir) =>
+    (await readdir(dir)).filter((name) => name.endsWith(".json")).sort();
+  const fixtures = await fixtureNames(new URL("fixtures/", source));
+  assert.deepEqual(
+    await fixtureNames(join(packageRoot, "fixtures")),
+    fixtures,
+    "The installed SDK must carry the same profile fixtures.",
+  );
   for (const file of [
     "profile.schema.json",
     ...fixtures.map((name) => `fixtures/${name}`),
