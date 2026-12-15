@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cp, mkdir, realpath, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  readFile,
+  readdir,
+  realpath,
+  writeFile,
+} from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import workspace from "../package.json" with { type: "json" };
@@ -24,9 +31,20 @@ export async function verifySdk(release, consumer, pnpm) {
   };
   await writeFile(join(consumer, "package.json"), JSON.stringify(manifest));
   await pnpm(["install", "--ignore-scripts", "--prefer-offline"], consumer);
-  const installed = createRequire(
-    await realpath(join(consumer, "node_modules/@wand/sdk/package.json")),
-  );
+  const packageRoot = await realpath(join(consumer, "node_modules/@wand/sdk"));
+  const installed = createRequire(join(packageRoot, "package.json"));
+  const source = new URL("../packages/wand/", import.meta.url);
+  const fixtures = await readdir(new URL("fixtures/", source));
+  for (const file of [
+    "profile.schema.json",
+    ...fixtures.map((name) => `fixtures/${name}`),
+  ]) {
+    assert.deepEqual(
+      await readFile(join(packageRoot, file)),
+      await readFile(new URL(file, source)),
+      `The installed SDK must include the original ${file}.`,
+    );
+  }
   for (const peer of [
     "react",
     "react-dom",

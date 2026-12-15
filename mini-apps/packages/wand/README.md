@@ -2,7 +2,7 @@
 
 Build an MCP App in TypeScript. Define the work the assistant can do, the controls a person can use and the saved result they share. Wand derives the profile, tools and view resources from the same app definition.
 
-The [starter](https://github.com/HayatoKanee/wand/tree/main/mini-apps/examples/lunch) includes this SDK. In an existing TypeScript project, extract the matching CLI archive and keep the SDK tarball beside the executable.
+The standalone starter includes its matching SDK. In an existing TypeScript project, extract the matching CLI archive and keep the SDK tarball beside the executable.
 
 ```sh
 wand add orders
@@ -23,13 +23,13 @@ const unregister = registerWandApp(server, app, resolveActor);
 
 Call this before connecting your `McpServer` from `@modelcontextprotocol/server` 2.4.0. `resolveActor(context)` returns the currently authenticated `{ id, permissions }` or `null` on each tool call and view read. The server retains its own transport, initialization instructions and endpoint authentication. `unregister()` removes only this app.
 
-The service checks ownership and returns `{ summary, details? }` for the account. Both `read_orders` and `open_orders` require `orders:read`. Reuse `ordersFeature(readOrders)` in a larger app. For an existing HTTP service, mount `createMcpHandlerForApp(app, { authenticate })` on a Node route. See the [integration guide](https://github.com/HayatoKanee/wand/blob/main/mini-apps/docs/existing-projects.md).
+The service checks ownership and returns `{ summary, details? }` for the account. Both `read_orders` and `open_orders` require `orders:read`. Reuse `ordersFeature(readOrders)` in a larger app. For an existing HTTP service, mount `createMcpHandlerForApp(app, { authenticate })` on a Node route.
 
 To install the SDK alone, use `pnpm add ./wand-sdk-0.1.0-beta.10.tgz`. Add `zod@4.6.7` when importing it in your own action schemas.
 
 ## One app, two ways to interact
 
-Use `wand add design --view model` to connect a rotatable GLB or `wand add draft --view form` for a typed form. These views ship inside the SDK. In an existing Wand app, add `defineModel(...)` or `defineForm(...)` directly to `features`. Both generate a task read for the assistant. Form submission defaults to the view. [Service contracts and examples](https://github.com/HayatoKanee/wand/blob/main/mini-apps/docs/interactions.md)
+Use `wand add design --view model` to connect a rotatable GLB or `wand add draft --view form` for a typed form. These views ship inside the SDK. In an existing Wand app, add `defineModel(...)` or `defineForm(...)` directly to `features`. Both generate a task read for the assistant. Form submission defaults to the view.
 
 ```ts
 // src/server/app.ts
@@ -77,4 +77,8 @@ Use the matching `wand` executable and the starter's build scripts. Node 26 or 2
 
 React is optional. The standalone `wand-build-views` command builds only the HTML for a project serving its own MCP endpoint.
 
-[Task guide](https://github.com/HayatoKanee/wand/blob/main/mini-apps/docs/tasks.md) · [Profile 0.1](https://github.com/HayatoKanee/wand/blob/main/mini-apps/docs/mini-app-profile.md)
+## Check a profile
+
+This package includes the [JSON Schema](profile.schema.json) and [example manifests](fixtures). Compare the [valid pickup](fixtures/valid.json) with [a write used to resume it](fixtures/invalid-write-resume.json). Both pass the schema. Only the first passes `validateProfile`, because resuming a task must only read it.
+
+For the full guides, use the [Wand source](https://github.com/HayatoKanee/wand) at the commit or tag that produced your archive. Open `mini-apps/docs/existing-projects.md` for server integration, `interactions.md` for built-in views or `tasks.md` for custom controls.

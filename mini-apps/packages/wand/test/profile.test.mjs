@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
 import {
   Client,
@@ -104,34 +104,48 @@ test("a formatter cannot mutate the validated receipt, even before a failure", a
   }
 });
 
-test("the exported schema independently validates the derived profile", async () => {
-  const schema = JSON.parse(
-    await readFile(new URL("../profile.schema.json", import.meta.url), "utf8"),
-  );
-  const check = new Ajv2020().compile(schema);
+const schema = JSON.parse(
+  await readFile(new URL("../profile.schema.json", import.meta.url), "utf8"),
+);
+const checkSchema = new Ajv2020().compile(schema);
+
+test("the exported schema independently validates the derived profile", () => {
   const { profile } = defineApp(definition);
-  assert.equal(check(profile), true, JSON.stringify(check.errors));
-  assert.equal(check({ ...profile, profileVersion: "9.9" }), false);
-  for (const [name, structural, semantic] of [
-    ["valid", true, true],
-    ["invalid-empty-entries", false, false],
-    ["invalid-view-reference", true, false],
-  ]) {
-    const fixture = JSON.parse(
-      await readFile(
-        new URL(`../fixtures/${name}.json`, import.meta.url),
-        "utf8",
-      ),
-    );
-    assert.equal(check(fixture), structural, name);
-    if (semantic) assert.doesNotThrow(() => validateProfile(fixture));
-    else assert.throws(() => validateProfile(fixture));
-  }
+  assert.equal(checkSchema(profile), true, JSON.stringify(checkSchema.errors));
+  assert.equal(checkSchema({ ...profile, profileVersion: "9.9" }), false);
   assert.equal(profile.entries.draft.fallback, "text");
   assert.equal(
     profile.actions.open.outputSchema.properties.revision.type,
     "integer",
   );
+});
+
+test("published profile fixtures fail at the expected stage", async () => {
+  const fixtures = new URL("../fixtures/", import.meta.url);
+  const cases = {
+    "valid.json": { schema: true },
+    "invalid-empty-entries.json": { schema: false, error: /entry point/ },
+    "invalid-view-reference.json": { schema: true, error: /unknown view/ },
+    "invalid-write-resume.json": {
+      schema: true,
+      error: /resume through a read action/,
+    },
+  };
+  const files = (await readdir(fixtures)).filter((name) =>
+    name.endsWith(".json"),
+  );
+  assert.deepEqual(
+    files.sort(),
+    Object.keys(cases).sort(),
+    "Check every published fixture",
+  );
+  for (const [file, { schema, error }] of Object.entries(cases)) {
+    const fixture = JSON.parse(await readFile(new URL(file, fixtures), "utf8"));
+    assert.equal(checkSchema(fixture), schema, file);
+    const validate = () => validateProfile(fixture);
+    if (error) assert.throws(validate, error, file);
+    else assert.doesNotThrow(validate, file);
+  }
 });
 
 test("the profile rejects dangling references and write actions used to resume", () => {

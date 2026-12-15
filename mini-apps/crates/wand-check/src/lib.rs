@@ -75,6 +75,12 @@ mod tests {
         ))
         .unwrap();
         assert!(validate(&unknown).unwrap_err().contains("unknown view"));
+        let write = serde_json::from_str(include_str!(
+            "../../../packages/wand/fixtures/invalid-write-resume.json"
+        ))
+        .unwrap();
+        assert!(SCHEMA.is_valid(&write));
+        assert!(validate(&write).unwrap_err().contains("for resume"));
     }
 
     #[test]
