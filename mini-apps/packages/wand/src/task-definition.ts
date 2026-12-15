@@ -91,18 +91,35 @@ export interface Task<
   readonly state: State;
   readonly launch: Launch;
   /** Add a model-visible read that resumes this task without opening another view. */
-  readonly handoff?: { name: Handoff; description: string };
+  readonly handoff?: {
+    name: Handoff;
+    description: string;
+    /** Project this Select's question and saved answer on open and resume. */
+    ask?: keyof NoInfer<Actions> & string;
+  };
   readonly actions: Actions;
   view(context: {
     state: z.output<State>;
   }): Choice<NoInfer<Actions>> | readonly Choice<NoInfer<Actions>>[];
 }
 
-export const taskContext = z.strictObject({
-  name: z.string(),
-  arguments: z.strictObject({ taskId: taskFields.taskId }),
-  revision: taskFields.revision,
-});
+export const taskContext = z
+  .strictObject({
+    name: z.string(),
+    arguments: taskResume.required().extend({
+      expectedRevision: taskFields.revision
+        .optional()
+        .describe(
+          "Use the revision shared by the view to check that the answer has not changed.",
+        ),
+    }),
+    revision: taskFields.revision,
+  })
+  .refine(
+    ({ arguments: args, revision }) =>
+      args.expectedRevision === undefined || args.expectedRevision === revision,
+    "The read must refer to the revision shared by the view.",
+  );
 
 export function hasTaskId(schema: TaskState) {
   return Object.hasOwn(schema.shape, "taskId");
@@ -127,6 +144,13 @@ export function defineTask<
   const scoped = hasTaskId(task.state);
   if (task.handoff) {
     if (!scoped) throw new Error("A handoff requires a taskId.");
+    const { ask } = task.handoff;
+    if (ask !== undefined) {
+      if (!Object.hasOwn(task.actions, ask))
+        throw new Error("handoff.ask must name a declared selection action.");
+      if (Object.hasOwn(task.state.shape, "interaction"))
+        throw new Error("handoff.ask reserves the interaction result field.");
+    }
     if (
       (task.handoff.name as string) === task.launch ||
       Object.hasOwn(task.actions, task.handoff.name)

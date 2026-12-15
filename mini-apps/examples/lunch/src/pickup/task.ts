@@ -14,8 +14,9 @@ export const pickups = defineTask({
   launch: pickupActions.open,
   handoff: {
     name: pickupActions.read,
+    ask: pickupActions.select,
     description:
-      "Read this task's saved choice and current times without reopening the picker. Use the taskId from this conversation before changing a pickup.",
+      "Read the saved answer and current times for this conversation's taskId. If interaction.status is needs_input, ask its question and wait. If unavailable, stop.",
   },
   actions: {
     [pickupActions.select]: pickupEdit,
@@ -23,7 +24,7 @@ export const pickups = defineTask({
   },
   view({ state }) {
     const reservations = Select({
-      title: "Choose a lunch",
+      title: "Which pickup would you like to change?",
       presentation: "buttons",
       value: state.selectedId,
       options: state.reservations.map(({ id, label, time }) => ({

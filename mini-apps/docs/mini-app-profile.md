@@ -10,6 +10,8 @@ The first adapter uses MCP Apps. It attaches a standard UI resource to each laun
 
 MCP server instructions, view resource URIs, tool visibility and model context notifications belong to the adapter. They do not change profile 0.1. A separate read tool for a handoff is an ordinary authorized action referenced by `state.resume`. The profile contains no private context or bearer credentials.
 
+With [`handoff.ask`](tasks.md#ask-for-one-choice), the generated launch and resume output schemas describe the question and saved answer in `interaction`. Only the resume input schema accepts an optional `expectedRevision`. These are fields of the individual tools. They add no manifest fields, saved data or approval semantics. An implementation can read the tool schemas without evaluating a view.
+
 Run the [conformance fixtures](../packages/wand/fixtures) in two steps. Check each JSON file against the schema, then check references and action rules. A structurally valid action can still be unsuitable for resuming a task.
 
 To add a case, save a JSON manifest under `packages/wand/fixtures/` and register its filename and [expected result](../packages/wand/test/profile-cases.json). Run `pnpm --filter @wand/sdk test` and `cargo test --locked -p wand-check` from the same workspace. Both suites read this list.

@@ -9,6 +9,7 @@ Use the project CLI through `pnpm exec wand` or a matching `wand` on PATH, Node 
 - Describe what the assistant may do, what the person chooses and how to recover the result. Write tool descriptions and app instructions that distinguish a text answer from a request to open a view.
 - Add a service, typed actions and a feature under `src/`. Register it once in `src/server/app.ts`. The Rust server supplies `Runtime` for the bundled app. Use SQLite and generate IDs inside actions. Keep Node dependencies in the test adapter.
 - A scoped task starts with no selection. Save the choice by account and task. Keep its ID across refresh, edits and resume. A new context update can invalidate a previous read. Re-read by task ID and ask if the choice is unclear.
+- For a decision the person owns, point `handoff.ask` at one `Select` action. Its title is the question. Wait on `needs_input` and stop on `unavailable`. When given a revision, read with `expectedRevision`. An `answered` selection alone never requests a change. Follow `src/pickup/task.ts` and `src/pickup/contract.ts` for read and write schemas.
 - Keep identity, authorization and ownership checks on the server. Tool visibility is a host hint. A model argument cannot prove a person approved a transaction. Preserve every write's revision and operation ID on retry.
 - Keep server imports and secrets out of `widget/`. Follow `src/pickup/task.ts` for DOM controls or `widget/main.tsx` for React.
 

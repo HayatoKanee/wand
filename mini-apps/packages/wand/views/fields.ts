@@ -1,3 +1,8 @@
+import {
+  reconcileDraft,
+  type DraftState,
+  type SavedFields,
+} from "../src/form-draft.js";
 import type { ViewConfig } from "../src/interaction-schema.js";
 
 export function element<K extends keyof HTMLElementTagNameMap>(
@@ -13,8 +18,6 @@ export function button(label: string) {
   node.type = "button";
   return node;
 }
-
-type Values = Record<string, unknown>;
 
 function display(value: unknown) {
   if (value === "" || Number.isNaN(value)) return "(empty)";
@@ -73,86 +76,77 @@ export function fieldsView(
     );
   }
 
-  let saved: Values | null = null;
-  let revision = -1;
+  let saved: SavedFields | undefined;
   let enabled = false;
-  let state: "clean" | "draft" | "conflict" = "clean";
-  let selected: string | null = null;
-  let draftPart: string | null = null;
+  let state: DraftState = { kind: "clean" };
   function update() {
-    const conflict = state === "conflict";
-    form.hidden = !saved && state === "clean";
-    restore.hidden = state === "clean";
+    const conflict = state.kind === "conflict";
+    form.hidden = !saved?.values && state.kind === "clean";
+    restore.hidden = state.kind === "clean";
     restore.disabled = !enabled;
     restore.textContent =
-      conflict && saved
+      conflict && saved?.values
         ? "Discard draft and load saved values"
         : "Discard changes";
     stale.hidden = !conflict;
-    group.disabled = !enabled || conflict || !saved;
-    save.disabled = state !== "draft";
+    group.disabled = !enabled || conflict || !saved?.values;
+    save.disabled = state.kind !== "draft";
     save.hidden = conflict;
   }
   function explainConflict() {
-    if (draftPart !== selected || !saved) {
-      stale.textContent = `The selection changed. Your draft${draftPart ? ` for ${draftPart}` : ""} has not been saved.`;
+    if (state.kind !== "conflict") return;
+    const { draft, changed } = state;
+    if (!changed || !saved?.values) {
+      stale.textContent = `The selection changed. Your draft${draft.part ? ` for ${draft.part}` : ""} has not been saved.`;
       return;
     }
-    const draft = values();
     stale.replaceChildren(
       element("p", "The saved values changed. Your draft is still here."),
     );
-    for (const [key] of inputs) {
-      if (draft[key] === saved[key]) continue;
+    for (const key of changed) {
       stale.append(
         element(
           "p",
-          `${fields[key]!.label} · Saved ${display(saved[key])} · Draft ${display(draft[key])}`,
+          `${fields[key]!.label} · Saved ${display(saved.values[key])} · Draft ${display(draft.values[key])}`,
         ),
       );
     }
   }
   function load() {
-    if (!saved) form.reset();
+    if (!saved?.values) form.reset();
     else
       for (const [key, input] of inputs) {
         if (input instanceof HTMLInputElement && input.type === "checkbox")
-          input.checked = saved[key] === true;
-        else input.value = String(saved[key]);
+          input.checked = saved.values[key] === true;
+        else input.value = String(saved.values[key]);
       }
-    state = "clean";
-    draftPart = null;
+    state = { kind: "clean" };
     stale.replaceChildren();
-    update();
-  }
-  function differs(next: Values | null) {
-    const draft = values();
-    return !next || inputs.some(([key]) => draft[key] !== next[key]);
   }
   restore.onclick = () => {
     load();
+    update();
     changed("discard");
   };
   form.oninput = () => {
-    if (!enabled || state === "conflict") return;
-    state = differs(saved) ? "draft" : "clean";
-    draftPart = selected;
+    if (!enabled || !saved?.values || state.kind === "conflict") return;
+    state = reconcileDraft(saved, { ...saved, values: values() });
     update();
     changed("input");
   };
   return {
     form,
     get dirty() {
-      return state !== "clean";
+      return state.kind !== "clean";
     },
     get conflict() {
-      return state === "conflict";
+      return state.kind === "conflict";
     },
-    onSave(submit: (values: Values) => void) {
+    onSave(submit: (values: Record<string, unknown>) => void) {
       // Sandboxed hosts can block native form submission before a submit
       // event fires. Keep browser validation and send only a bridge call.
       function commit() {
-        if (state === "draft" && enabled && saved && form.reportValidity())
+        if (state.kind === "draft" && enabled && form.reportValidity())
           submit(values());
       }
       save.onclick = commit;
@@ -169,21 +163,13 @@ export function fieldsView(
         commit();
       };
     },
-    render(
-      next: Values | null,
-      version: number,
-      editable: boolean,
-      part: string | null,
-    ) {
+    render(editable: boolean, next?: SavedFields) {
       enabled = editable;
-      if (version !== revision) {
+      if (next) {
         saved = next;
-        revision = version;
-        selected = part;
-        if (state !== "clean" && (draftPart !== selected || differs(saved))) {
-          state = "conflict";
-          explainConflict();
-        } else load();
+        if (state.kind !== "clean") state = reconcileDraft(saved, state.draft);
+        if (state.kind === "clean") load();
+        else explainConflict();
       }
       update();
     },

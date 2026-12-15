@@ -113,7 +113,7 @@ export function bindInteraction<F extends Fields, Context extends object>(
   });
   const task = interactionTask(config);
   const { name, title } = config;
-  const read = task.handoff.name;
+  const { read, select, save, load } = task.tools;
   const interaction = model
     ? `3D model ready. In an interactive host, drag to rotate${model.select ? " or tap a part to select it" : ""}.`
     : "Form ready. In an interactive host, edit the fields and choose Save changes.";
@@ -130,16 +130,16 @@ export function bindInteraction<F extends Fields, Context extends object>(
     }
   > = {};
   if (model?.select) {
-    actions[`select_${name}`] = {
+    actions[select] = {
       ...change(model.select, `Save the part picked in ${title}.`),
       visibility: "app",
     };
   }
   if (form) {
-    const save = change(form.submit, `Save the draft values for ${title}.`);
-    actions[`save_${name}`] = {
-      ...save,
-      description: `${save.description} Call ${read} first. Use its taskId, revision${config.selectable ? " and selectedPart as part. Ask the person to pick an editable part if selectedPart or values is null" : ""}. Send all values, preserving untouched fields. Use a fresh operationId UUID and reuse it on retry.`,
+    const submit = change(form.submit, `Save the draft values for ${title}.`);
+    actions[save] = {
+      ...submit,
+      description: `${submit.description} Call ${read} first. Use its taskId, revision${config.selectable ? " and selectedPart as part. Ask the person to pick an editable part if selectedPart or values is null" : ""}. Send all values, preserving untouched fields. Use a fresh operationId UUID and reuse it on retry.`,
       visibility: form.submit.visibility ?? "app",
       approval: form.submit.approval,
     };
@@ -160,7 +160,6 @@ export function bindInteraction<F extends Fields, Context extends object>(
       ),
   });
   if (model) {
-    const load = `load_${name}`;
     const binary: Action = defineAction({
       description: `Load the 3D model for this exact revision of ${title}.`,
       visibility: "app",

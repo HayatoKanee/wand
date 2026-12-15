@@ -2,6 +2,21 @@
 
 Wand gives product teams a way to ship a workflow inside an AI assistant. The team defines what people can see and do, which tools the assistant can call, and how to reopen the task. Wand connects those pieces to a host through MCP Apps. A coding agent can also author and verify the app in a fresh starter. The coding agent and the customer's assistant use different credentials and interfaces.
 
+## What does the agent need from the person?
+
+Start with the next action the agent could take. If a product read supplies the missing fact, use it. If someone needs to exercise judgment, show enough evidence to make that decision and give them a way to hand the result back.
+
+| What is missing            | What the person sees                                           | What the product saves                                       |
+| -------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------ |
+| A target                   | “Which pickup should move?” with names and current times       | The reservation ID for this task                             |
+| A direction                | “Which layout should I develop?” with two labeled alternatives | The chosen variant and its revision                          |
+| A correction               | “What should change?” with the current draft                   | The edited fields and the revision they replace              |
+| Approval for a transaction | The exact operation and its consequences                       | The service's verified approval and receipt, where supported |
+
+The first two can use [one saved choice](tasks.md#ask-for-one-choice). Use a [draft form](interactions.md) for corrections. The current SDK blocks actions requiring transaction approval. Never interpret a selection as that approval.
+
+For example, a Unity integration could render two layouts and ask which to refine. The person chooses B in chat. The project service saves the choice against the scene revision. When the person asks to widen a path in B, the agent reads that choice and the service checks the scene revision before editing. A new scene revision calls for a fresh comparison. Unity would own rendering and scene changes. Wand would carry the question and saved answer. This is a design example.
+
 ## Why start with a task
 
 Start where a person wants to inspect or choose something directly. [Liad Yosef gives seat selection as an example](https://x.com/liadyosef/status/2046968519343169545). In [Alex Polonsky's restaurant experiment](https://www.linkedin.com/posts/alexpolonsky_i-can-now-compare-restaurant-availability-activity-7493313073987063810-rnxh), the assistant finds openings across restaurants and dates. The diner compares times and chooses one, then completes the booking on the restaurant platform.
@@ -65,6 +80,33 @@ The Next.js source references use the commit for v16.4.6. [Scaffolding](https://
 The MCP comparison adapts an existing product to both libraries. Expo's agent tooling also shows how structured output and exit codes help coding agents diagnose failures. [mcp-use](https://docs.mcp-use.com/typescript/getting-started/welcome) · [Comparison procedure](../benchmarks/mcp-use/README.md) · [Expo Exact](https://github.com/expo/exact) · [Expo agent CLI](https://expo.dev/blog/introducing-expo-agent-cli)
 
 Exact's `CLAUDE.md` imports `AGENTS.md` and sends app authors to a short getting-started guide. Its framework instructions identify the source of generated files and choose tests by the code changed. Its test guide asks developers to drive the real app and wait for observable results. Wand adopts those practices at the repository, mini-app workspace and starter levels. Its release continues to require independent GitHub approval and CI. [Exact's Claude entry](https://github.com/expo/exact/blob/271d943fefe131ba996d6a82fb9f5fa7c2e1f2e7/CLAUDE.md) · [Maintainer instructions](https://github.com/expo/exact/blob/271d943fefe131ba996d6a82fb9f5fa7c2e1f2e7/AGENTS.md) · [Testing guide](https://github.com/expo/exact/blob/271d943fefe131ba996d6a82fb9f5fa7c2e1f2e7/docs/testing.md)
+
+## How we change the framework
+
+The test for an extension is whether a team can add its second authenticated workflow in app code alone. The test for a refactor is whether the same app still works with the new package.
+
+Use [ports and adapters](https://alistair.cockburn.us/hexagonal-architecture). A port describes what the caller needs. An adapter connects it to a particular host or service. The [task controller](../packages/wand/src/task-controller.ts) talks to a small `TaskHost` interface. The [MCP Apps bridge](../packages/wand/src/mcp-view.ts) and an [in-memory test host](../packages/wand/test/task-controller.test.mjs) both implement it.
+
+### Applying SOLID in a review
+
+Use [SOLID](https://blog.cleancoder.com/uncle-bob/2020/10/18/Solid-Relevance.html) to ask concrete questions about a change. A function and a data type are often enough.
+
+| Principle             | Review question                                                   | Example in Wand                                                                                                                                                  |
+| --------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Single responsibility | Can a rule change without changing the UI?                        | [Draft reconciliation](../packages/wand/src/form-draft.ts) decides whether a draft is stale. [The form](../packages/wand/views/fields.ts) shows the differences. |
+| Open for extension    | Can another workflow use the same runtime?                        | The [app factory](../examples/lunch/src/server/app.ts) composes cart and pickup features. Product rules stay in those features.                                  |
+| Substitution          | Can a caller switch implementations and keep the same guarantees? | The [same consumer tests](../tests/lunch.spec.ts) check the Rust and Next.js catalogs, selected reservation, untouched reservation and retry behavior.           |
+| Interface segregation | Which operations does this consumer actually use?                 | A [model viewer](../packages/wand/src/model.ts) needs read and load. Picking and saving add their own requirements.                                              |
+| Dependency inversion  | Who defines the interface?                                        | The task controller defines what it needs from a host. The bridge translates protocol messages into those operations.                                            |
+
+### What belongs in a change
+
+1. **Start with a user-visible invariant.** If a person typed 12 mm for the base and a different part now has a saved value of 12 mm, the draft still belongs to the base. Cover that rule in a [direct test](../packages/wand/test/form-draft.test.mjs). Check that the [browser](../tests/interactions.spec.ts) blocks saving and lets the person recover their draft.
+2. **Keep one owner for each decision.** Derive built-in tool names from the [same function](../packages/wand/src/named.ts) in the schema, server and view. Validate input independently at each trust boundary. A disabled button cannot authorize a write.
+3. **Preserve the public contract.** Check the smallest typed consumer, the manifest, text fallback, tool visibility, saved state and retry behavior. If a change intentionally breaks a guarantee, document the affected versions and migration. Follow the [Next.js testing practice](https://github.com/vercel/next.js/blob/canary/contributing/core/testing.md) of exercising the same workflow in development and production.
+4. **Measure the outcome.** For performance work, report time to first useful content and time to the verified result separately. Include failures, incorrect targets and model calls. Separate time the person spends deciding from system latency. For developer experience, show the app code needed to add the workflow and the time to a passing test.
+
+Prefer a private helper for a repeated rule. Introduce an interface when a real caller needs to swap an implementation or isolate an effect. Keep an app-specific convention local until another application needs the same guarantee.
 
 ## Where Rust fits
 

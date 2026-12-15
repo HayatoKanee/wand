@@ -1,7 +1,7 @@
 use crate::{
-    auth::{Accounts, Actor},
-    contract::{Access, Effect, Visibility},
-    engine::{Description, Outcome, Runner},
+    auth::Accounts,
+    contract::{Access, Actor, Effect, Invocation, Outcome, Rejection, Visibility},
+    engine::{Description, Runner},
 };
 use anyhow::{Context, Result};
 use axum::{
@@ -172,16 +172,19 @@ impl ServerHandler for Adapter {
             .get::<Parts>()
             .and_then(|r| r.extensions.get::<Actor>())
             .ok_or_else(|| ErrorData::internal_error("Missing authenticated actor", None))?;
-        let access = self
-            .catalog
-            .access
-            .get(request.name.as_ref())
-            .ok_or_else(|| ErrorData::invalid_params("Unknown tool", None))?;
-        if let Err(reason) = access.authorize(actor) {
-            return Ok(rejected(reason));
-        }
-        let input = json!({"name":request.name, "actor":actor, "args":request.arguments.unwrap_or_default()});
-        match self.runner.invoke(input).await {
+        let call = match Invocation::authorize(
+            &self.catalog.access,
+            &request.name,
+            actor,
+            request.arguments.unwrap_or_default(),
+        ) {
+            Ok(call) => call,
+            Err(Rejection::UnknownTool) => {
+                return Err(ErrorData::invalid_params("Unknown tool", None));
+            }
+            Err(Rejection::Denied(reason)) => return Ok(rejected(reason)),
+        };
+        match self.runner.invoke(call).await {
             Ok(Outcome::Success { data, text }) => {
                 let mut result = CallToolResult::success(vec![ContentBlock::text(text)]);
                 result.structured_content = Some(Value::Object(data));

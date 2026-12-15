@@ -63,6 +63,9 @@ export function mountTask<State extends TaskState, Actions extends TaskActions>(
   root: HTMLElement,
   task: Task<string, State, string, Actions>,
 ) {
+  const host = mcpViewHost(task.name, task.handoff?.name ?? task.launch, {
+    pinRevision: task.handoff?.ask !== undefined,
+  });
   const main = element("main");
   const choices = element("fieldset");
   choices.className = "wand-choices";
@@ -74,12 +77,17 @@ export function mountTask<State extends TaskState, Actions extends TaskActions>(
   error.setAttribute("role", "alert");
   const footer = element("footer");
   footer.append(status, refresh);
+  const send = element("button", "Send choice to chat");
+  send.type = "button";
+  send.hidden = true;
   const reference = element("details");
   const id = element("code");
   const revision = element("p");
   reference.hidden = true;
   reference.append(element("summary", "Task reference"), id, revision);
-  main.append(element("h1", task.title), choices, error, footer, reference);
+  main.append(element("h1", task.title), choices);
+  if (task.handoff?.ask) main.append(send);
+  main.append(error, footer, reference);
   root.replaceChildren(main);
 
   let previous: ViewState["snapshot"];
@@ -88,6 +96,7 @@ export function mountTask<State extends TaskState, Actions extends TaskActions>(
   function rememberFocus() {
     const active = document.activeElement;
     if (active === refresh) return () => refresh.focus();
+    if (active === send) return () => send.focus();
     const index = Array.from(choices.children).findIndex((group) =>
       group.contains(active),
     );
@@ -108,6 +117,9 @@ export function mountTask<State extends TaskState, Actions extends TaskActions>(
     if (pending || snapshot !== previous) restoreFocus ??= rememberFocus();
     choices.disabled = !enabled;
     refresh.disabled = !canRefresh;
+    send.hidden =
+      snapshot?.interaction?.status !== "answered" || !host.canMessage();
+    send.disabled = !enabled || !!message;
     main.setAttribute("aria-busy", String(pending));
     error.textContent = message;
     if (snapshot && snapshot !== previous) {
@@ -126,18 +138,20 @@ export function mountTask<State extends TaskState, Actions extends TaskActions>(
         reference.hidden = false;
       }
     }
-    status.textContent = taskStatus(state);
+    status.textContent = taskStatus(
+      state,
+      snapshot?.interaction?.status === "unavailable"
+        ? "No choices are available."
+        : state.status,
+    );
     if (!pending && restoreFocus) {
       if (enabled && document.activeElement === document.body) restoreFocus();
       restoreFocus = undefined;
     }
   }
 
-  const controller = connectTask(
-    task,
-    mcpViewHost(task.name, task.handoff?.name ?? task.launch),
-    draw,
-  );
+  const controller = connectTask(task, host, draw);
+  send.onclick = () => void controller.sendAnswer();
   refresh.onclick = () => void controller.refresh();
   return () => {
     controller.dispose();

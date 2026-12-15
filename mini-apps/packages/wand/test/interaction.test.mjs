@@ -39,6 +39,33 @@ const feature = {
 };
 const config = { ...input, selectable: false, fields };
 
+test("built-in tool names fit the profile limit and register only supported actions", () => {
+  const name = "a".repeat(59);
+  const form = defineForm({ ...feature, name });
+  assert.deepEqual(Object.keys(form.actions).sort(), [
+    `open_${name}`,
+    `read_${name}`,
+    `save_${name}`,
+  ]);
+  assert.throws(() => defineForm({ ...feature, name: name + "a" }));
+
+  const model = {
+    ...input,
+    name: "m".repeat(57),
+    read: () => state,
+    load: () => "",
+    select: { permission: "studio:edit", run: () => state },
+  };
+  const app = defineApp({ ...identity, features: [defineModel(model)] });
+  assert.deepEqual(Object.keys(app.profile.actions).sort(), [
+    `load_${model.name}`,
+    `open_${model.name}`,
+    `read_${model.name}`,
+    `select_${model.name}`,
+  ]);
+  assert.throws(() => defineModel({ ...model, name: model.name + "m" }), /57/);
+});
+
 test("a single field declaration controls the view, validation, and model input schema", async () => {
   const data = defineForm(feature);
   const app = defineApp({ ...identity, features: [data] });

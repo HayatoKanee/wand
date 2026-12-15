@@ -2,15 +2,17 @@ import { nodeRuntime } from "../../../src/server/node.ts";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { MCPServer, registerViews } from "mcp-use";
-import { taskResume } from "@wand/sdk/task";
+import { createTaskSession, taskFields, taskResume } from "@wand/sdk/task";
 import { createLunchAuthenticator } from "../../../src/server/auth.ts";
 import {
   describePickups,
   pickupActions,
   pickupEdit,
+  pickupRead,
   pickupState,
   scheduleEdit,
 } from "../../../src/pickup/contract.ts";
+import { pickups } from "../../../src/pickup/task.ts";
 import { PickupError } from "../../../src/pickup/service.ts";
 import { PickupStore } from "../../../src/pickup/store.ts";
 import type { PickupState } from "../../../src/pickup/contract.ts";
@@ -42,20 +44,31 @@ async function handle(request: Request) {
     });
   const server = new MCPServer({
     name: "example.lunch",
-    version: "0.2.0",
+    version: "0.4.0",
     basePath: "/api/mcp",
     logging: { enabled: false },
   });
   server[registerViews]({ pickups: { kind: "inline", js, css } });
-  const invoke = (permission: string, operation: () => PickupState) => {
+  const invoke = (permission: string, operation: () => PickupState, expectedRevision?: number) => {
     try {
       if (!actor.permissions.includes(permission))
         throw new PickupError("You are not authorized to perform this action.");
       const data = pickupState.parse(operation());
-      const text = describePickups(data);
+      if (expectedRevision !== undefined && data.revision !== expectedRevision)
+        throw new PickupError("This task changed after the handoff. Refresh it and ask the person to check their choice.");
+      const interaction = permission === "pickup:read"
+        ? createTaskSession(pickups).accept(data)?.interaction
+        : undefined;
+      const text = [describePickups(data)];
+      if (interaction?.status === "needs_input")
+        text.push(interaction.question, ...interaction.options.map(item => `- ${item.label} (${item.detail})`));
+      else if (interaction?.status === "answered")
+        text.push(`Saved choice: ${interaction.answer.label} (${interaction.answer.detail}).`);
+      else if (interaction?.status === "unavailable")
+        text.push("No choices are available.");
       return {
-        structuredContent: data,
-        content: [{ type: "text" as const, text }],
+        structuredContent: interaction ? { ...data, interaction } : data,
+        content: [{ type: "text" as const, text: text.join("\n") }],
       };
     } catch (error) {
       return {
@@ -76,7 +89,7 @@ async function handle(request: Request) {
     {
       name: pickupActions.open,
       inputSchema: taskResume,
-      outputSchema: pickupState,
+      outputSchema: pickupRead,
       description: "Open your lunch reservations.",
       annotations: { readOnlyHint: true },
       view: { name: "pickups" },
@@ -86,12 +99,12 @@ async function handle(request: Request) {
   server.tool(
     {
       name: pickupActions.read,
-      inputSchema: taskResume.required(),
-      outputSchema: pickupState,
+      inputSchema: taskResume.required().extend({ expectedRevision: taskFields.revision.optional() }),
+      outputSchema: pickupRead,
       description: "Read the selection in this pickup task.",
       annotations: { readOnlyHint: true },
     },
-    async ({ taskId }) => invoke("pickup:read", () => store.read(actor.id, taskId)),
+    async ({ taskId, expectedRevision }) => invoke("pickup:read", () => store.read(actor.id, taskId), expectedRevision),
   );
   server.tool(
     {

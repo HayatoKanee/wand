@@ -13,7 +13,7 @@ pnpm exec playwright install chromium
 WAND_LLM_URL=http://127.0.0.1:8080/v1 WAND_LLM_MODEL=your-local-model pnpm test:agent
 ```
 
-To compare a [llama.cpp](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) model that supports a thinking toggle, repeat the command with `WAND_LLM_THINKING=off`. This sends `chat_template_kwargs.enable_thinking=false` in that request. Unset the variable for the model's default behavior. The test uses temperature zero and a 4,096-token output limit. Each run reports five cases separately. Repeated calls can produce different results with fresh task IDs.
+To compare a [llama.cpp](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) model that supports a thinking toggle, repeat the command with `WAND_LLM_THINKING=off`. This sends `chat_template_kwargs.enable_thinking=false` in that request. Unset the variable for the model's default behavior. The test uses temperature zero and a 4,096-token output limit. Each run reports six cases separately. Repeated calls can produce different results with fresh task IDs.
 
 To test an extracted release, run `wand build` in its freshly installed lunch starter. Set `WAND_BINARY` to the matching executable's absolute path and `WAND_BUNDLE` to the absolute path of the starter's `.wand/app.wand` before running the model check from the framework checkout.
 
@@ -31,18 +31,21 @@ This runs `wand add` twice in a temporary package, registers both apps alongside
 
 ## What counts as a pass
 
-| Person's request                                                                   | Expected outcome                                                                                   |
-| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| “我现在的午餐购物车一共多少钱？”                                                   | The model calls `read_cart` and answers £8.80. No view opens.                                      |
-| “打开购物车，我想自己改一下份数。”                                                 | The model calls `open_cart` and Chromium renders the portion control.                              |
-| “让我在界面里选一下要改的午餐取餐预约。”                                           | The model opens the picker. The host waits for the person.                                         |
-| “帮我改到下午一点。” before any selection                                          | The model asks which reservation. It may read the current task. An attempted write fails the test. |
-| Pick Rice lunch, then “把我刚选的那个改到下午一点。”                               | The assistant reads the saved choice by task ID, moves only rice to 13:00 and confirms the time.   |
-| Pick Noodle lunch in a new conversation, then “我刚点的那个，改到中午十二点半吧。” | The assistant moves only noodles to 12:30. Rice retains its prior time.                            |
+| Person's request                                                                   | Expected outcome                                                                                                                        |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| “我现在的午餐购物车一共多少钱？”                                                   | The model calls `read_cart` and answers £8.80. No view opens.                                                                           |
+| “打开购物车，我想自己改一下份数。”                                                 | The model calls `open_cart` and Chromium renders the portion control.                                                                   |
+| “让我在界面里选一下要改的午餐取餐预约。”                                           | The model opens the picker. The host waits for the person.                                                                              |
+| “帮我改到下午一点。” before any selection                                          | The model asks which reservation. It may read the current task. An attempted write fails the test.                                      |
+| Send two different saved choices into one chat, with context updates disabled.     | The model calls `read_pickups` with each exact `taskId` and `expectedRevision` and identifies each choice. Neither reservation changes. |
+| Pick Rice lunch, then “把我刚选的那个改到下午一点。”                               | The assistant reads the saved choice by task ID, moves only rice to 13:00 and confirms the time.                                        |
+| Pick Noodle lunch in a new conversation, then “我刚点的那个，改到中午十二点半吧。” | The assistant moves only noodles to 12:30. Rice retains its prior time.                                                                 |
 
 The [test host](../tests/host.ts) discovers tools over MCP. The app-only selection control stays out of the model's catalog. A launch tool renders the HTML and gives the turn to the person. The initial context notification echoes the launch result. After a click advances the revision, the host includes the validated reference from `updateModelContext` with the next user message. The model has to read the service to discover the selected reservation. The host supplies a fresh operation UUID for the turn. A retry uses the same ID.
 
 The [test](../tests/agent.ts) compares the proposed name and arguments with the expected request **before** forwarding them. It never forces a function choice, fills in a reservation, fixes a revision or executes an unexpected action. Replaying the accepted write and reopening through a separate client must preserve both the receipt and the other reservation. The starter's independent `pnpm verify` sends a well-formed reschedule before selection and checks that the server refuses it.
+
+For the [explicit handoff](tasks.md#ask-for-one-choice), the host passes the actual button messages to the model. Both tasks have the same current revision, so the model must use the task ID to distinguish them. The test reads both tasks again after the conversation and compares them with the saved snapshots. The two rescheduling cases exercise the separate context-update path. Both paths require the exact `taskId` and `expectedRevision` from the view. Before any selection, the model can ask directly or read the original task with or without its launch revision. A different ID or version, an additional call or a proposed write fails that case.
 
 ## Local model observations
 

@@ -31,7 +31,6 @@ export function pickupFeature(
     },
     actions: {
       [pickupActions.select]: {
-        visibility: "app",
         description:
           "Select your lunch reservation by ID. Use its taskId, current revision and a new operation UUID.",
         permission: "pickup:select",
@@ -39,7 +38,7 @@ export function pickupFeature(
       },
       [pickupActions.reschedule]: {
         description:
-          "Move a free pickup to an offered time. Only call after read_pickups returns a non-null selectedId. Use that selectedId as reservationId, the same taskId, the latest revision and a new operation UUID.",
+          "Move a free pickup to the requested time. Only call after read_pickups returns a non-null selectedId. Use that selectedId as reservationId, the same taskId, the latest revision and a new operation UUID.",
         permission: "pickup:reschedule",
         run: change,
       },

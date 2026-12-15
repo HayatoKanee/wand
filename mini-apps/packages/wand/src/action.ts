@@ -7,15 +7,24 @@ export interface Actor {
 
 export class ActionError extends Error {}
 
-interface ActionResult {
-  data: Record<string, unknown>;
+interface ActionResult<Data> {
+  data: Data;
   text: string;
+}
+
+// The embedded runtime does not provide structuredClone.
+export function copyResult<T>(data: T): T {
+  return typeof structuredClone === "function"
+    ? structuredClone(data)
+    : JSON.parse(JSON.stringify(data));
 }
 
 /** Tool discovery in MCP Apps. This hint cannot establish a person's approval. */
 export type Visibility = "model" | "app" | "both";
 
-export interface Action {
+export interface Action<
+  Data extends Record<string, unknown> = Record<string, unknown>,
+> {
   visibility?: Visibility;
   description: string;
   effect: "read" | "write";
@@ -23,7 +32,7 @@ export interface Action {
   approval: "none" | "required";
   input: z.ZodObject;
   output: z.ZodObject;
-  invoke(actor: Actor, rawInput: unknown): Promise<ActionResult>;
+  invoke(actor: Actor, rawInput: unknown): Promise<ActionResult<Data>>;
 }
 
 export function defineAction<
@@ -42,7 +51,7 @@ export function defineAction<
     input: z.output<Input>,
   ): z.input<Output> | Promise<z.input<Output>>;
   summarize(data: z.output<Output>): string;
-}): Action {
+}): Action<z.output<Output>> {
   const {
     input,
     output,
@@ -77,11 +86,7 @@ export function defineAction<
       try {
         // A formatter may sort, redact or otherwise mutate its input before it fails.
         // Keep the validated receipt independent of those presentation changes.
-        const copy =
-          typeof structuredClone === "function"
-            ? structuredClone(data)
-            : JSON.parse(JSON.stringify(data));
-        const text = summarize(copy);
+        const text = summarize(copyResult(data));
         if (!text.trim())
           throw new Error("An action must provide a text result.");
         return { data, text };

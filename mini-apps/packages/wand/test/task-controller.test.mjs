@@ -33,6 +33,7 @@ async function mount(
   t,
   call = () => assert.fail("unexpected host call"),
   overrides = {},
+  definition = task,
 ) {
   let events;
   const frames = [];
@@ -40,7 +41,7 @@ async function mount(
   const refs = [];
   let closes = 0;
   const controller = connectTask(
-    task,
+    definition,
     {
       async connect(handlers) {
         events = handlers;
@@ -235,4 +236,42 @@ test("a late context failure cannot replace feedback for a newer task revision",
   await Promise.resolve();
   assert.equal(host.frame.needsReference, false);
   assert.equal(host.frame.status, "Saved values updated.");
+});
+
+test("only an explicit gesture shares an answer and a late message cannot claim a newer choice", async (t) => {
+  const delivery = Promise.withResolvers();
+  const messages = [];
+  const review = defineTask({
+    ...task,
+    state: task.state.extend({ option: option.nullable() }),
+    handoff: {
+      name: "read_choice",
+      ask: "select",
+      description: "Read this choice.",
+    },
+  });
+  const host = await mount(
+    t,
+    undefined,
+    {
+      explain: (id, revision) => {
+        messages.push({ id, revision });
+        return delivery.promise;
+      },
+    },
+    review,
+  );
+  host.events.result({ value: { ...first, option: null } });
+  await host.controller.sendAnswer();
+  host.events.result({ value: next });
+  assert.deepEqual(messages, []);
+  const sending = host.controller.sendAnswer();
+  await host.controller.sendAnswer();
+  assert.deepEqual(messages, [{ id: first.taskId, revision: 1 }]);
+  host.events.result({ value: { ...first, revision: 2 } });
+  delivery.resolve(true);
+  await sending;
+  assert.equal(host.frame.status, "Saved values updated.");
+  assert.equal(host.frame.snapshot.interaction.answer.value, "a");
+  assert.deepEqual(host.commands, []);
 });

@@ -1,8 +1,13 @@
 import { z } from "zod";
-import { ActionError, defineAction } from "./action.js";
-import type { Actor, Visibility } from "./action.js";
+import { ActionError, copyResult, defineAction } from "./action.js";
+import type { Action, Actor, Visibility } from "./action.js";
+import {
+  choiceInteraction,
+  choiceText,
+  describeChoice,
+} from "./choice-interaction.js";
 import type { Task, TaskActions, TaskState } from "./task-definition.js";
-import { hasTaskId, taskResume } from "./task-definition.js";
+import { hasTaskId, taskContext, taskResume } from "./task-definition.js";
 import { named } from "./named.js";
 
 interface Handler<State extends TaskState, Input> {
@@ -38,6 +43,29 @@ export function bindTask<
 ) {
   const common = { output: task.state, summarize: server.summarize };
   const scoped = hasTaskId(task.state);
+  const ask = task.handoff?.ask;
+
+  // Project the question only on reads. Receipts keep their original schema
+  // and never run view code after the service has committed a change.
+  function read(action: Action<z.output<State>>): Action {
+    if (ask === undefined) return action;
+    return {
+      ...action,
+      output: task.state.safeExtend({ interaction: choiceInteraction }),
+      async invoke(actor, input) {
+        const { data, text } = await action.invoke(actor, input);
+        const interaction = describeChoice(
+          task.view({ state: copyResult(data) }),
+          ask,
+        );
+        return {
+          data: { ...data, interaction },
+          text: `${text}\n${choiceText(interaction)}`,
+        };
+      },
+    };
+  }
+
   function checked<Input>(handler: Handler<State, Input>) {
     return async (actor: Actor, input: Input) => {
       const result = await handler.run(actor, input);
@@ -53,46 +81,73 @@ export function bindTask<
       return result;
     };
   }
-  const open = defineAction({
-    ...server.open,
-    ...common,
-    summarize: server.open.summarize ?? server.summarize,
-    input: scoped ? taskResume : z.strictObject({}),
-    run: checked(server.open),
-    effect: "read",
-  });
+  const open = read(
+    defineAction({
+      ...server.open,
+      ...common,
+      summarize: server.open.summarize ?? server.summarize,
+      input: scoped ? taskResume : z.strictObject({}),
+      run: checked(server.open),
+      effect: "read",
+    }),
+  );
   const reads = named(task.launch, open) as Record<
     Launch | Handoff,
     typeof open
   >;
   if (task.handoff) {
-    reads[task.handoff.name] = defineAction({
-      ...common,
-      description: task.handoff.description,
-      visibility: "model",
-      permission: server.open.permission,
-      effect: "read",
-      input: taskResume.required(),
-      run: checked(server.open),
-    });
+    const load = checked(server.open);
+    reads[task.handoff.name] = read(
+      defineAction({
+        ...common,
+        description: task.handoff.description,
+        visibility: "model",
+        permission: server.open.permission,
+        effect: "read",
+        input:
+          ask === undefined
+            ? taskResume.required()
+            : taskContext.shape.arguments,
+        async run(actor, input) {
+          const state = await load(actor, { taskId: input.taskId });
+          if (
+            "expectedRevision" in input &&
+            input.expectedRevision !== undefined &&
+            input.expectedRevision !== state.revision
+          )
+            throw new ActionError(
+              "This task changed after the handoff. Refresh it and ask the person to check their choice.",
+            );
+          return state;
+        },
+      }),
+    );
   }
   const names = Object.keys(task.actions) as (keyof Actions & string)[];
-  const writes = Object.fromEntries(
+  const writes = Object.fromEntries<Action>(
     names.map((key) => {
       if (!Object.hasOwn(server.actions, key))
         throw new Error(`Missing handler for task action "${key}".`);
+      const handler = server.actions[key]!;
+      if (
+        key === ask &&
+        handler.visibility !== undefined &&
+        handler.visibility !== "app"
+      )
+        throw new Error("The action in handoff.ask must be a view control.");
       return [
         key,
         defineAction({
-          ...server.actions[key],
+          ...handler,
+          visibility: key === ask ? "app" : handler.visibility,
           ...common,
           input: task.actions[key]!,
-          run: checked(server.actions[key]!),
+          run: checked(handler),
           effect: "write",
         }),
       ];
     }),
-  ) as Record<keyof Actions & string, ReturnType<typeof defineAction>>;
+  ) as Record<keyof Actions & string, Action>;
   return {
     actions: { ...reads, ...writes },
     views: named(task.name, { title: task.title, readHtml: server.readHtml }),

@@ -43,8 +43,8 @@ Use a built-in view when it fits. In an existing package, `wand add design --vie
 1. Add a small service boundary with the operations the task needs. Persist by account and task. Save a receipt keyed by operation ID and input for each write. Reuse that ID after a lost response.
 2. For a choice, follow `src/pickup/task.ts` and `src/pickup/feature.ts`. Otherwise use `defineAction` with strict input, structured output, and a concise text summary. Register the feature once in `src/server/app.ts`.
 3. Add a view only where it helps. Load it with `runtime.readView("name")` from `widget/name/index.html`. Keep service code and credentials out of views. The Rust runner supplies SQLite and UUIDs. Keep Node imports out of the portable entry.
-4. On a scoped task, set `handoff: { name, description }` to generate a model-only read that requires the task ID. The view shares this reference with hosts that support model context updates. Use `defineApp({ instructions, ... })` for short guidance on when to read, display or ask.
-5. Resume with the same task ID. If the selection is unclear, ask the person. Never infer an ID from a name or a previous conversation.
+4. On a scoped task, set `handoff: { name, description }` to generate a model-only read that requires the task ID. For a decision the person owns, add `ask` with the action name of one `Select`. Write its title as a question and expose only option values, labels and details suitable for the model. Keep the view pure. It also runs on the server for these reads.
+5. Use `defineApp({ instructions, ... })` to explain when to ask and wait (`needs_input`), stop (`unavailable`) or use a saved answer (`answered`). Read the exact task with `expectedRevision` when supplied. If stale or ambiguous, ask the person to check the choice. A selection alone never requests a further edit.
 
 ## Verify without live accounts
 

@@ -42,6 +42,8 @@ export default defineConfig(
                 "./dom.js",
                 "./mcp.js",
                 "./mcp-view.js",
+                "./native.js",
+                "**/views/**",
               ],
               message:
                 "Keep the app and task contracts independent of platform adapters.",
@@ -54,6 +56,8 @@ export default defineConfig(
   },
   {
     files: [
+      "packages/wand/{summary,views}/**/*.ts",
+      "packages/wand/src/{dom,mcp-view}.ts",
       "examples/lunch/widget/**/*.{ts,tsx}",
       "tests/fixtures/products/widget/**/*.{ts,tsx}",
     ],
@@ -65,8 +69,14 @@ export default defineConfig(
             {
               group: [
                 "node:*",
+                "@modelcontextprotocol/server",
+                "@modelcontextprotocol/ext-apps/server",
+                "@wand/sdk/bearer",
                 "@wand/sdk/mcp",
                 "next/*",
+                "**/bind-task.js",
+                "**/mcp.js",
+                "**/native.js",
                 "**/server/**",
                 "**/storage/**",
               ],

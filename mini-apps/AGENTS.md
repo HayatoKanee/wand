@@ -1,6 +1,6 @@
 # Wand
 
-Wand is a framework for shipping a product inside an AI assistant as an **MCP App**. People and assistants take turns on one saved task. App developers write TypeScript. Rust runs the compiled app and serves MCP tools and HTML views. Start with a workflow the product already supports. A mini app can share services and components with the existing product or become its primary interface.
+Wand is a framework for building **human interfaces for software operated by AI agents**. It ships these interactions as MCP Apps. Start with a task the product already supports and ask what the agent still needs from the person. The person can point to a target, choose a direction or correct a draft. The product saves the answer so either participant can continue. App developers write TypeScript. Rust runs the compiled app and serves MCP tools and HTML views.
 
 Use **Wand** as the working name. **Wand.js** is an option for the public framework name.
 
@@ -42,6 +42,10 @@ A capability names an outcome the product offers. Describe when to use it and th
 Let the task determine when to show a view. A cart total can be a text answer. A traveler comparing Hong Kong to London flights may want a view of the fares and journey times. Selecting an itinerary records a preference. If the traveler decides to buy, the booking service must verify approval for that itinerary, fare and currency before booking. The service records the booking reference and amount paid in a receipt the traveler can retrieve later. A person can operate the view through the host without a model call for each interaction.
 
 ### Choosing the next interaction
+
+Start with the missing decision. If the product already has the answer, read it. If the agent needs a person to choose, show the smallest useful set of alternatives and explain what the choice changes. Reuse an existing control before adding another. [Interaction design](docs/framework-design.md#what-does-the-agent-need-from-the-person)
+
+For one saved choice, set [`handoff.ask`](docs/tasks.md#ask-for-one-choice) to the selection action of a scoped task. Use the control title as the question. Wait for an answer on `needs_input`, stop on `unavailable` and re-read the saved task on handoff. An `answered` choice identifies a preference. Any subsequent write still needs an explicit request and the product's authorization.
 
 Give the host short app instructions and separate tools when a text answer and a view serve different needs. A developer can reserve a control for the view with `visibility: "app"`, offer a read only to the assistant with `"model"` or leave the default `"both"`. The assistant chooses among the tools the host offers. Visibility is a discovery hint. Keep permission checks and the preconditions for writes on the server.
 
@@ -114,9 +118,15 @@ Support coding agents as app authors. The standalone starter carries its own `AG
 
 ## Engineering standards
 
-Use the [review criteria](../CONTRIBUTING.md#for-reviewers) for framework changes. Keep the core small, protect existing contracts and test the simplest path an app author can take.
+**Small core. Stable contracts. Excellent developer experience.**
 
-Keep contracts independent of transports and renderers. Compose services in the server entry point. Each feature depends only on the operations it calls. Test it with an alternate implementation when a service boundary changes.
+Use the [review criteria](../CONTRIBUTING.md#for-reviewers) for framework changes.
+
+- **What belongs in the core?** Name the rule that applications need to share. Keep product decisions in app code. Prefer the simplest implementation a maintainer can read, test and change.
+- **What must keep working?** Before refactoring, capture the existing behavior in a test. If the contract spans Rust and Node, exercise the same installed app in both runtimes. For a write, verify what changed, what stayed untouched and what happens on retry.
+- **What does the app author have to do?** Before exporting an API, show the consumer that needs it and the smallest working call. For a new workflow, show how to add it using only app code.
+
+Use [ports and adapters](docs/framework-design.md#how-we-change-the-framework). Keep task decisions testable without a browser, MCP connection or database. Compose services in the server entry point. Each feature depends only on the operations it calls. Test it with an alternate implementation when a service boundary changes.
 
 Build Wand as a maintained framework from the first release. Keep the first release to one supported host and backend integration, with documented support and the same quality bar as later releases.
 

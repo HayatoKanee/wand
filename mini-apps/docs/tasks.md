@@ -2,7 +2,7 @@
 
 A customer taps **Rice lunch**, then asks an assistant to move that pickup to 1 pm. The server needs to know which reservation they selected and whether it has changed. The view needs a way to show the answer even if the assistant made the edit.
 
-Use the beta task API for a selection with a shared, versioned result. One read opens a task or resumes a specific instance. Writes return the same state shape. For other workflows, including search with input arguments, use `defineApp` and `defineAction` directly.
+Use the task API for a selection with a shared, versioned result. One read opens a task or resumes a specific instance. Writes return the saved state. Reads can also describe the decision the person needs to make. For other workflows, including search with input arguments, use `defineApp` and `defineAction` directly.
 
 ## Describe the choice
 
@@ -44,6 +44,51 @@ export const pickup = defineTask({
 
 A view returns a control or a list of controls. Options can be strings or objects with a unique nonempty `value`, a `label` and optional `detail`. Use `value: null` for an initial choice. Use `presentation: "buttons"` for directly visible options. Keep `input` pure. Wand evaluates it for every option when it builds the view.
 
+## Ask for one choice
+
+Suppose a customer has two reservations. The assistant can read both times. Only the customer knows which one they mean. In the [pickup task](../examples/lunch/src/pickup/task.ts), `ask` names the action that saves this choice.
+
+```ts
+handoff: {
+  name: "read_pickups",
+  ask: "select_pickup",
+  description: "Read the saved choice for this task. If it needs input, ask the question and wait.",
+},
+```
+
+Use a scoped task. Return exactly one `Select` with `onSelect: "select_pickup"` from its view, even after a choice. Give it a question as its title and set `value` from saved state. Start with `null`. The same task can have other controls, such as a time picker. Wand marks the named selection action as `"app"`. A conflicting visibility setting fails when you bind the task.
+
+Both the launch and handoff reads return an `interaction` field alongside the task state. The text result carries the same question or answer.
+
+| `interaction.status` | What the assistant receives            | What to do next                                                                                    |
+| -------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `needs_input`        | The `question` and available `options` | Ask “Which pickup would you like to change?” and wait for the person.                              |
+| `answered`           | The `question` and saved `answer`      | Check the target against the request. If the person only shared a choice, acknowledge it and stop. |
+| `unavailable`        | The `question` with no options         | Explain that there are no available choices. Do not ask someone to select from an empty list.      |
+
+Wand runs the shared view on the server during these reads. Keep it deterministic and independent of the DOM. The projection includes only `value`, `label` and optional `detail` for each option. It omits control inputs. The rest of the read still includes the task state and your summary, so only put model-visible data there.
+
+On hosts that accept user messages, the DOM view offers **Send choice to chat** after the choice is saved. The button asks the assistant to read that task at that revision. It sends no option text and requests no edit. Selecting an item never sends this chat message automatically. If the host cannot send it, use **Task reference** to identify the task and ask the assistant to read the current choice.
+
+```ts
+// Use the ID and revision of the answer the person shared.
+read_pickups({ taskId, expectedRevision: 3 });
+```
+
+The service looks up the task under the current account. If the revision has changed, the read fails. Ask the person to refresh and check the choice before continuing. Omitting `expectedRevision` deliberately reads the latest state. Never silently retry a rejected handoff without its revision. A later edit still needs its own `revision`, `operationId`, explicit intent and server checks. A choice cannot approve a transaction.
+
+### Adopt this on an existing task
+
+When you add `ask`, reserve the field name `interaction`. Update strict read parsers as in the [pickup contract](../examples/lunch/src/pickup/contract.ts).
+
+```ts
+import { choiceInteraction } from "@wand/sdk/task";
+
+const pickupRead = pickupState.extend({ interaction: choiceInteraction });
+```
+
+Keep the original state schema for write results and stored receipts. A custom renderer can read `createTaskSession(task).accept(result)?.interaction` from either kind of result. Rebuild the view and server together. This opt-in adds fields to the app's tool schemas within profile 0.1. Tasks without `ask` keep their original tool schemas.
+
 ## Connect the service and view
 
 1. On the server, call [`bindTask`](../examples/lunch/src/pickup/feature.ts) from `@wand/sdk` with the task, an entry title, `readHtml`, a summary formatter, an `open` handler and a handler for every write. Give each handler its own permission and description. Add the returned feature to [`defineApp`](../examples/lunch/src/server/app.ts) using `features: [cart, pickups]`. The generated entry uses the task name as its view key. [Profile 0.1](mini-app-profile.md) stays the same.
@@ -60,7 +105,23 @@ A scoped task can declare `handoff`. The server generates a separate model-only 
 
 `taskFields` adds a UUID v4 `taskId` and a nonnegative integer `revision`. `taskEditFields` adds the same fields plus a UUID v4 `operationId`. The app service issues a task ID when `open` receives `{}`. When it receives `{ taskId }`, look up that task under the authenticated account. Reject an unknown ID. For a single draft per account, omit `taskId` from both state and writes. The read then accepts only `{}`.
 
-The DOM renderer offers a [model context update](https://github.com/modelcontextprotocol/ext-apps/blob/v2.0.4/specification/2026-01-26/apps.mdx#L1061-L1100) to hosts that advertise support. It sends the read tool, task ID and revision. The host decides how to use that hint. On a later turn, read the task to check the selection. If the person has multiple tasks and the host cannot identify which one they mean, ask before writing.
+The DOM renderer offers a [model context update](https://github.com/modelcontextprotocol/ext-apps/blob/v2.0.4/specification/2026-01-26/apps.mdx#L1061-L1100) to hosts that advertise support. The host decides how to use that hint. With `handoff.ask`, the arguments carry the exact version to read. A host can pass them straight to the named tool.
+
+```ts
+import { taskContext } from "@wand/sdk/task";
+
+const hint = taskContext.parse(update);
+if (
+  hint.name !== "read_pickups" ||
+  hint.arguments.taskId !== activeTaskId ||
+  hint.arguments.expectedRevision === undefined
+) {
+  throw new Error("Check which saved choice to resume.");
+}
+await client.callTool({ name: "read_pickups", arguments: hint.arguments });
+```
+
+Keep `activeTaskId` from the task the host opened. The `taskContext` schema also accepts the original `{ taskId }` arguments for tasks without `ask`. When `expectedRevision` is included it must match the hint's revision. For the launch tool use only `{ taskId }` to refresh the view. If several tasks could match what the person means, ask before writing.
 
 ## What happens on a retry
 

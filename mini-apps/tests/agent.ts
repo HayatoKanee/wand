@@ -5,7 +5,7 @@ import { withTestServer } from "../examples/lunch/test/server.ts";
 import { chromium, expect } from "@playwright/test";
 import { cartSnapshotSchema } from "../examples/lunch/src/cart/contract.ts";
 import {
-  pickupState,
+  pickupRead,
   scheduleEdit,
 } from "../examples/lunch/src/pickup/contract.ts";
 import { taskContext } from "../packages/wand/dist/task.js";
@@ -74,11 +74,15 @@ async function exercise(endpoint: URL, token: string) {
         assert.deepEqual(args, {});
         return host.open(widget, "pickups", args);
       });
-      const initial = pickupState.parse(opened.structuredContent);
+      const initial = pickupRead.parse(opened.structuredContent);
+      assert.equal(initial.interaction.status, "needs_input");
       assert.equal(initial.selectedId, null);
       await expect.poll(host.context).toMatchObject({
         name: "read_pickups",
-        arguments: { taskId: initial.taskId },
+        arguments: {
+          taskId: initial.taskId,
+          expectedRevision: initial.revision,
+        },
         revision: initial.revision,
       });
       // Opening the picker hands control to the person. The next model
@@ -96,7 +100,14 @@ async function exercise(endpoint: URL, token: string) {
       chat.user("帮我改到下午一点。");
       const ref = { taskId: initial.taskId };
       const check = async (args: Record<string, unknown>) => {
-        assert.deepEqual(args, ref);
+        // There is no new handoff. The model can read the current task
+        // or check the exact revision it just saw when the picker opened.
+        assert.deepEqual(
+          args,
+          Object.hasOwn(args, "expectedRevision")
+            ? { ...ref, expectedRevision: initial.revision }
+            : ref,
+        );
         const result = await agent.callTool({
           name: "read_pickups",
           arguments: args,
@@ -106,6 +117,78 @@ async function exercise(endpoint: URL, token: string) {
       };
       await chat.answer(/哪|选|挑/, { name: "read_pickups", run: check });
       await check(ref);
+    });
+
+    await test("two explicit handoffs in one chat read the right choices without editing", async () => {
+      const sent: string[] = [];
+      const chat = model.conversation();
+      async function choose(label: string) {
+        const host = await createHost(
+          await browser.newPage(),
+          endpoint,
+          undefined,
+          {
+            context: "none",
+            message: (text) => {
+              sent.push(text);
+              return true;
+            },
+          },
+        );
+        const opened = await host.open(widget, "pickups");
+        const { taskId, reservations } = pickupRead.parse(
+          opened.structuredContent,
+        );
+        await host.frame.getByRole("button", { name: label }).click();
+        const send = host.frame.getByRole("button", {
+          name: "Send choice to chat",
+        });
+        await expect(send).toBeEnabled();
+        return { host, taskId, reservations, send };
+      }
+      const rice = await choose("Rice lunch");
+      const noodles = await choose("Noodle lunch");
+      assert.notEqual(rice.taskId, noodles.taskId);
+      // Both references must be current. A stale read alone would mask
+      // a model which simply reused the previous task in the chat.
+      await rice.host.resume(agent, "pickups", { taskId: rice.taskId });
+      assert.deepEqual(sent, []);
+      const read = async (taskId: string) =>
+        pickupRead.parse(
+          (
+            await agent.callTool({
+              name: "read_pickups",
+              arguments: { taskId },
+            })
+          ).structuredContent,
+        );
+      const first = await read(rice.taskId);
+      const second = await read(noodles.taskId);
+      assert.equal(first.revision, second.revision);
+      for (const [picker, saved, label, answer] of [
+        [rice, first, "Rice lunch", /rice|米饭|米飯|饭餐/i],
+        [noodles, second, "Noodle lunch", /noodle|面|麵/i],
+      ] as const) {
+        assert.equal(saved.interaction.status, "answered");
+        assert.equal(saved.interaction.answer.label, label);
+        assert.deepEqual(saved.reservations, picker.reservations);
+        await picker.send.click();
+        await expect.poll(() => sent.length).toBe(1);
+        const message = sent.shift();
+        assert.ok(message);
+        chat.user(message);
+        const result = await chat.call("read_pickups", (args) => {
+          assert.deepEqual(args, {
+            taskId: picker.taskId,
+            expectedRevision: saved.revision,
+          });
+          return agent.callTool({ name: "read_pickups", arguments: args });
+        });
+        assert.deepEqual(result.structuredContent, saved);
+        await chat.answer(answer);
+      }
+      assert.deepEqual(await read(rice.taskId), first);
+      assert.deepEqual(await read(noodles.taskId), second);
     });
 
     for (const { label, request, time, confirmation } of [
@@ -130,18 +213,26 @@ async function exercise(endpoint: URL, token: string) {
           revision: initial.revision + 1,
         });
         const hint = taskContext.parse(host.context());
-        assert.equal(hint.arguments.taskId, initial.taskId);
+        assert.deepEqual(hint.arguments, {
+          taskId: initial.taskId,
+          expectedRevision: initial.revision + 1,
+        });
         console.log(`  browser → chose ${label} and shared the task reference`);
         const operationId = chat.user(request, hint);
         const read = await chat.call("read_pickups", (args) => {
           assert.deepEqual(args, hint.arguments);
           return agent.callTool({ name: "read_pickups", arguments: args });
         });
-        const selected = pickupState.parse(read.structuredContent);
+        const { interaction, ...selected } = pickupRead.parse(
+          read.structuredContent,
+        );
         const choice = initial.reservations.find((r) => r.label === label);
         assert.ok(choice);
+        assert.equal(interaction.status, "answered");
+        assert.equal(interaction.answer.value, choice.id);
         assert.deepEqual(selected, {
-          ...initial,
+          taskId: initial.taskId,
+          reservations: initial.reservations,
           revision: hint.revision,
           selectedId: choice.id,
         });
@@ -171,8 +262,15 @@ async function exercise(endpoint: URL, token: string) {
           arguments: edit,
         });
         assert.deepEqual(retry.structuredContent, expected);
-        const reopened = await host.open(widget, "pickups", hint.arguments);
-        assert.deepEqual(reopened.structuredContent, expected);
+        const reopened = await host.open(widget, "pickups", {
+          taskId: initial.taskId,
+        });
+        const { interaction: current, ...saved } = pickupRead.parse(
+          reopened.structuredContent,
+        );
+        assert.deepEqual(saved, expected);
+        assert.equal(current.status, "answered");
+        assert.equal(current.answer.detail, time);
         await expect(host.frame.getByLabel("Pickup time")).toHaveValue(time);
         await chat.answer(confirmation);
       });

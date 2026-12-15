@@ -2,6 +2,8 @@
 
 A person can rotate a lamp, point to its base and say “Make this half as thick.” The assistant needs the selected part and its current thickness. The person needs a way to see and choose that part. Both use the same saved design.
 
+If the decision fits a short list, start with [one saved choice](tasks.md#ask-for-one-choice). Use a model when the person needs to point at geometry, or a form when they need to correct several values. The model and form APIs below retain their own result schemas.
+
 ## Start in an existing TypeScript package
 
 Choose one of these commands. Each generates a feature, an app factory and a test. No widget directory is required.

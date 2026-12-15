@@ -1,4 +1,9 @@
 import type { z } from "zod";
+import {
+  choiceInteraction,
+  describeChoice,
+  type ChoiceInteraction,
+} from "./choice-interaction.js";
 import { hasTaskId, taskFields, taskResume } from "./task-definition.js";
 import type {
   SelectControl,
@@ -12,6 +17,7 @@ export interface RenderableTask {
   readonly launch: string;
   readonly state: TaskState;
   readonly actions: TaskActions;
+  readonly handoff?: { readonly name: string; readonly ask?: string };
   view(context: {
     state: z.output<TaskState>;
   }): SelectControl | readonly SelectControl[];
@@ -30,8 +36,13 @@ export function createTaskSession(
     accept(value: unknown) {
       const result = session.accept(value);
       if (!result) return;
-      const { revision, controls, taskId } = result;
-      return { revision, controls, taskId };
+      const { revision, controls, taskId, interaction } = result;
+      return {
+        revision,
+        controls,
+        taskId,
+        ...(interaction && { interaction }),
+      };
     },
     choose: session.choose,
     resume: session.resume,
@@ -52,6 +63,20 @@ export function createViewSession(
   const attempts = new Map<string, string>();
 
   function accept(raw: unknown) {
+    // A read can include a description for the assistant. The view always
+    // rebuilds its controls from the saved state, including after a write.
+    const ask = task.handoff?.ask;
+    let reported: ChoiceInteraction | undefined;
+    if (
+      ask !== undefined &&
+      raw &&
+      typeof raw === "object" &&
+      "interaction" in raw
+    ) {
+      const { interaction, ...state } = raw;
+      reported = choiceInteraction.parse(interaction);
+      raw = state;
+    }
     const state = task.state.parse(raw);
     const id = scoped
       ? taskFields.taskId.parse("taskId" in state ? state.taskId : undefined)
@@ -70,11 +95,15 @@ export function createViewSession(
       if (!Object.hasOwn(task.actions, control.onSelect))
         throw new Error("Unknown selection action.");
     }
+    const interaction =
+      ask === undefined ? undefined : describeChoice(rendered, ask);
+    if (reported && JSON.stringify(reported) !== JSON.stringify(interaction))
+      throw new Error("The question does not match the saved task.");
     if (next > revision) attempts.clear();
     taskId = id;
     revision = next;
     controls = rendered;
-    return { revision, controls, taskId, state };
+    return { revision, controls, taskId, state, interaction };
   }
 
   function choose(control: SelectControl, value: string) {

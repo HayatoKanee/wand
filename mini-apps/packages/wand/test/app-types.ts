@@ -126,6 +126,29 @@ defineTask({
   actions: task.actions,
 });
 
+const scoped = {
+  ...task,
+  state: task.state.extend({ taskId: z.uuidv4() }),
+  actions: { book: task.actions.book.extend({ taskId: z.uuidv4() }) },
+};
+defineTask({
+  ...scoped,
+  handoff: {
+    name: "read_delivery",
+    description: "Read this slot.",
+    ask: "book",
+  },
+});
+defineTask({
+  ...scoped,
+  handoff: {
+    name: "read_delivery",
+    description: "Read this slot.",
+    // @ts-expect-error The question must use a declared action.
+    ask: "reserve",
+  },
+});
+
 const draft = {
   actions: { open },
   views: { cart: { title: "Cart", readHtml: () => "" } },

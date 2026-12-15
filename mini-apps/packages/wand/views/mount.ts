@@ -1,4 +1,5 @@
 import "./view.css";
+import type { SavedFields } from "../src/form-draft.js";
 import {
   interactionTask,
   modelPayload,
@@ -65,7 +66,7 @@ export function mount(createViewer?: Viewer) {
   stage.className = "stage";
   const viewer = createViewer?.(stage, config.selectable, (part) => {
     if (shown && enabled && !form?.dirty && part !== selected)
-      void controller.submit(shown, `select_${config.name}`, { part });
+      void controller.submit(shown, task.tools.select, { part });
   });
   if (viewer) {
     body.className = config.selectable ? "with-model selectable" : "with-model";
@@ -130,7 +131,7 @@ export function mount(createViewer?: Viewer) {
     viewer.clear();
     try {
       const reply = await host.call({
-        name: `load_${config.name}`,
+        name: task.tools.load,
         arguments: { taskId: current.taskId, revision: current.revision },
       });
       if (own !== generation) return;
@@ -153,7 +154,8 @@ export function mount(createViewer?: Viewer) {
     enabled = state.enabled;
     error.textContent = state.error;
     const snapshot = state.snapshot;
-    if (snapshot) {
+    let fields: SavedFields | undefined;
+    if (snapshot && snapshot !== shown) {
       const value: {
         summary: string;
         selectedPart?: string | null;
@@ -161,28 +163,26 @@ export function mount(createViewer?: Viewer) {
       } = task.state.parse(snapshot.state);
       selected = value.selectedPart ?? null;
       readOnlyPart = !!form && !!selected && !value.values;
-      if (snapshot !== shown) {
-        shown = snapshot;
-        notice = undefined;
-        id.textContent = snapshot.taskId!;
-        revision.textContent = `Revision ${snapshot.revision}`;
-        summary.textContent = value.summary;
-        void loadModel(snapshot);
-      }
-      form?.render(
-        config.selectable && !selected ? null : (value.values ?? null),
-        snapshot.revision,
-        enabled,
-        selected,
-      );
+      shown = snapshot;
+      notice = undefined;
+      id.textContent = snapshot.taskId!;
+      revision.textContent = `Revision ${snapshot.revision}`;
+      summary.textContent = value.summary;
+      void loadModel(snapshot);
+      fields = {
+        revision: snapshot.revision,
+        part: selected,
+        values: config.selectable && !selected ? null : (value.values ?? null),
+      };
     }
+    form?.render(enabled, fields);
     sync();
   }
 
   const controller = connectTask(task, host, draw);
   form?.onSave((values) => {
     if (!shown || !enabled) return;
-    void controller.submit(shown, `save_${config.name}`, {
+    void controller.submit(shown, task.tools.save, {
       ...(selected && { part: selected }),
       values,
     });

@@ -96,6 +96,32 @@ const call = async (client, name, args = {}) => {
   assert.ok(!result.isError, name);
   return result.structuredContent;
 };
+
+const pickupQuestion = "Which pickup would you like to change?";
+
+async function assertSavedPickup(client, receipt) {
+  // Both reads project the saved choice. The write receipt only contains state.
+  const { taskId, revision, reservations } = receipt;
+  const selected = reservations[1];
+  const expected = {
+    ...receipt,
+    interaction: {
+      status: "answered",
+      question: pickupQuestion,
+      answer: {
+        value: selected.id,
+        label: selected.label,
+        detail: selected.time,
+      },
+    },
+  };
+  assert.deepEqual(await call(client, "open_pickups", { taskId }), expected);
+  assert.deepEqual(
+    await call(client, "read_pickups", { taskId, expectedRevision: revision }),
+    expected,
+  );
+}
+
 async function assertPickupView(client, title) {
   const { tools } = await client.listTools();
   const launch = tools.find((tool) => tool.name === "open_pickups");
@@ -237,6 +263,16 @@ try {
     assert.deepEqual(await call(first, "open_cart"), draft);
     await assertPickupView(first, "Lunch pickups");
     const starting = await call(first, "open_pickups");
+    assert.equal(starting.selectedId, null);
+    assert.deepEqual(starting.interaction, {
+      status: "needs_input",
+      question: pickupQuestion,
+      options: starting.reservations.map(({ id, label, time }) => ({
+        value: id,
+        label,
+        detail: time,
+      })),
+    });
     const reservationId = starting.reservations[1].id;
     const selected = await call(first, "select_pickup", {
       taskId: starting.taskId,
@@ -252,8 +288,15 @@ try {
       time: "13:00",
     };
     receipt = await call(first, "reschedule_pickup", edit);
-    assert.equal(receipt.reservations[0].time, starting.reservations[0].time);
-    assert.equal(receipt.reservations[1].time, "13:00");
+    assert.deepEqual(receipt, {
+      taskId: starting.taskId,
+      revision: selected.revision + 1,
+      selectedId: reservationId,
+      reservations: [
+        starting.reservations[0],
+        { ...starting.reservations[1], time: edit.time },
+      ],
+    });
   } finally {
     await first.close();
   }
@@ -265,10 +308,7 @@ try {
   const extended = await deployedClient();
   try {
     await assertPickupView(extended, "Collection desk");
-    assert.deepEqual(
-      await call(extended, "open_pickups", { taskId: receipt.taskId }),
-      receipt,
-    );
+    await assertSavedPickup(extended, receipt);
   } finally {
     await extended.close();
   }
@@ -277,11 +317,11 @@ try {
   try {
     assert.deepEqual(await call(resumed, "open_cart"), draft);
     assert.deepEqual(await call(resumed, "reschedule_pickup", edit), receipt);
-    assert.deepEqual(
-      await call(resumed, "open_pickups", { taskId: receipt.taskId }),
-      receipt,
-    );
-    assert.equal((await call(resumed, "open_pickups")).selectedId, null);
+    await assertSavedPickup(resumed, receipt);
+    const fresh = await call(resumed, "open_pickups");
+    assert.notEqual(fresh.taskId, receipt.taskId);
+    assert.equal(fresh.selectedId, null);
+    assert.equal(fresh.interaction.status, "needs_input");
   } finally {
     await resumed.close();
   }

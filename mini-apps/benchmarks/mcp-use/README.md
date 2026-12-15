@@ -6,7 +6,7 @@ The second run substitutes mcp-use 2.12.10 for Wand's MCP route. Vite builds the
 
 The timer runs from clean consumer setup through the first passing browser test in Next.js development mode. It includes dependency installation, view builds, server startup and test execution. The same machine and package cache serve both runs. Human development time and production-host latency require separate measurement.
 
-The current test opens two tasks on the same account, changes the selection in each, rejects a stale edit and resumes by task ID. Both routes use the same Wand renderer and test host. This isolates the server adapter.
+The current tests open two tasks on the same account, change the selection in each, reject a stale edit and resume by task ID. They also send a saved choice to chat, reject a stale handoff and recover a task reference when the host declines a message. Both routes use the same Wand renderer and test host. This isolates the server adapter. The historical timings and line counts below predate `handoff.ask` and the second test.
 
 ## Two-task run with the DOM view
 

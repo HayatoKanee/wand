@@ -54,7 +54,8 @@ Each feature supplies actions, views and entries. The server resolves identity. 
 - Give a read a clear description and a text summary. Use a separate launch action to display controls. The host receives app instructions during MCP initialization.
 - An action's `visibility` can be `"model"`, `"app"` or `"both"` (default). Hosts use this to route tools. Always authorize on the server. A request for an app-only tool cannot establish that a person approved it.
 - For parallel tasks, include `taskFields` in state and `taskEditFields` in writes. Set `handoff: { name, description }` on `defineTask` to generate a model-only read of the current task. The person can choose in the view and the assistant can resume by ID without opening another view.
-- The DOM renderer shares the task reference on supporting hosts. Read the server's latest state before editing. When a reference is missing, ask which task to resume.
+- When the agent needs one decision, add `ask: "select_pickup"` to `handoff`. Name one `Select` action, phrase its title as a question and derive its value from the saved state. Wand makes that action a view control and includes `interaction` in launch and resume results. Wait for the person on `needs_input`, stop on `unavailable` and read the saved choice on `answered`. Import `choiceInteraction` from `@wand/sdk/task` to parse the extra field. Writes keep the original state shape.
+- The DOM renderer shares the task reference on supporting hosts. With `ask`, **Send choice to chat** requests a read with `taskId` and `expectedRevision`. If the reference is missing or stale, ask the person to check the choice. The selection alone never requests a subsequent edit.
 
 ## Build and serve
 

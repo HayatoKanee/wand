@@ -45,9 +45,10 @@ Use a host that can reach the server from its backend. The host retrieves HTML o
 ## Try the handoff
 
 1. Ask “How much is my lunch?” The assistant can use `read_cart` to answer **£8.80**. Ask to edit it yourself and the host can display `open_cart`.
-2. Ask to choose a pickup. `open_pickups({})` starts a new task. Pick **Rice lunch**. The view saves this choice through `select_pickup` and offers the task reference to the host.
-3. Say “Move that one to 1 pm.” The assistant calls `read_pickups({ taskId })`. When `selectedId` is missing, it should ask you to choose. Otherwise `reschedule_pickup` takes the same task ID, the saved selection as `reservationId`, current revision, requested time and a fresh UUID v4 `operationId`.
-4. Reopen with `open_pickups({ taskId })`. Rice should show 13:00 and Noodle should still show 11:30. Use **Refresh** if your host doesn't forward the assistant's result to the open view.
+2. Ask to choose a pickup. `open_pickups({})` starts a new task and asks **Which pickup would you like to change?** The assistant should wait while `interaction.status` is `needs_input`.
+3. Pick **Rice lunch**. The app saves the choice. Both pickup times stay the same. On a host with message support, **Send choice to chat** asks the assistant to read that answer by `taskId` and `expectedRevision`. If the host cannot send it, use **Task reference**. If the task changed, refresh and check your choice.
+4. Say “Move that one to 1 pm.” The assistant reads the saved task again. With an `answered` choice, `reschedule_pickup` takes the same task ID, the saved selection as `reservationId`, current revision, requested time and a fresh UUID v4 `operationId`.
+5. Reopen with `open_pickups({ taskId })`. Rice should show 13:00 and Noodle should still show 11:30. Use **Refresh** if your host doesn't forward the assistant's result to the open view.
 
 If a reply is lost, retry the same request with the original operation ID. The service returns its original receipt even after later edits. Read again for current state. A task ID identifies the selection within one conversation. The server still checks the authenticated account on each call.
 
@@ -77,6 +78,10 @@ docker run --rm -p 127.0.0.1:3000:3000 --mount source=wand-state,target=/data --
 ```
 
 The final image runs the Rust server as user 10001. Mount writable storage at `/data`. The server rejects MCP requests with an Origin header. For an HTTPS reverse proxy, pass `--allow-host your-host.example` after the image name if the proxy preserves the public Host header. Use a trusted identity layer with expiry, revocation and audience checks for external accounts. The example credentials are for development and controlled trials.
+
+## Upgrade the lunch app from 0.3.0
+
+Version 0.4.0 adds `handoff.ask` to the pickup task. Rebuild the view and server together. Use [`pickupRead`](src/pickup/contract.ts) to parse `open_pickups` and `read_pickups` results including `interaction`. Keep `pickupState` for write results. The database, task IDs and saved receipts require no change.
 
 ## Upgrade from beta.5
 

@@ -395,6 +395,51 @@ test("the original draft stays local until the person accepts a newer saved mode
   }
 });
 
+test("a different part at the same revision cannot inherit a draft", async ({
+  page,
+  baseURL,
+}) => {
+  const url = new URL("/api/mcp", baseURL);
+  const client = await connect(url, owner, true);
+  try {
+    const host = await createHost(page, url);
+    const { frame } = host;
+    const opened = await host.open(client, "shape");
+    const { taskId } = saved.parse(opened.structuredContent);
+    await frame.getByRole("button", { name: "base", exact: true }).click();
+    const size = frame.getByLabel("Size (mm)");
+    await size.fill("7");
+    const current = await client.callTool({
+      name: "read_shape",
+      arguments: { taskId },
+    });
+    const base = saved.parse(current.structuredContent);
+    expect(base.selectedPart).toBe("base");
+    // The host reports a different target without advancing the revision.
+    await host.deliver({
+      ...current,
+      structuredContent: {
+        ...base,
+        selectedPart: "Top piece",
+        values: null,
+      },
+    });
+    await expect(frame.getByRole("alert")).toContainText("Your draft for base");
+    await expect(size).toBeDisabled();
+    await expect(
+      frame.getByRole("button", { name: "Save changes" }),
+    ).toHaveCount(0);
+    await frame.getByRole("button", { name: "Refresh" }).click();
+    await expect(size).toBeEnabled();
+    await expect(size).toHaveValue("7");
+    await expect(
+      frame.getByRole("button", { name: "Save changes" }),
+    ).toBeEnabled();
+  } finally {
+    await client.close();
+  }
+});
+
 test("a changed selection cannot attach a pending draft to another part", async ({
   page,
   baseURL,

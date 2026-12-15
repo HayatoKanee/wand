@@ -10,7 +10,7 @@ import { ActionError } from "@wand/sdk";
 import { PickupError } from "../src/pickup/service.ts";
 import { PickupStore } from "../src/pickup/store.ts";
 import { pickupFeature } from "../src/pickup/feature.ts";
-import { pickupState } from "../src/pickup/contract.ts";
+import { pickupRead, pickupState } from "../src/pickup/contract.ts";
 
 test("each task keeps its selection when another task edits the same account", async (t) => {
   const store = new PickupStore(nodeRuntime(":memory:"));
@@ -21,7 +21,7 @@ test("each task keeps its selection when another task edits the same account", a
     permissions: ["pickup:read", "pickup:select", "pickup:reschedule"],
   };
   const read = async (taskId?: string) =>
-    pickupState.parse(
+    pickupRead.parse(
       (await actions.open_pickups.invoke(actor, { taskId })).data,
     );
   const edit = (taskId: string, reservationId: string, revision: number) => ({
@@ -39,6 +39,7 @@ test("each task keeps its selection when another task edits the same account", a
   const b = await read();
   assert.notEqual(b.taskId, a.taskId);
   assert.equal(b.selectedId, null);
+  assert.equal(b.interaction.status, "needs_input");
   await actions.select_pickup.invoke(
     actor,
     edit(b.taskId, noodles.id, b.revision),
@@ -58,6 +59,8 @@ test("each task keeps its selection when another task edits the same account", a
   await assert.rejects(move(a.taskId, rice.id, 1), /changed/);
   const current = await read(a.taskId);
   assert.equal(current.selectedId, rice.id);
+  assert.equal(current.interaction.status, "answered");
+  assert.equal(current.interaction.answer.value, rice.id);
   assert.equal((await read(b.taskId)).selectedId, noodles.id);
   await assert.rejects(
     move(undefined, rice.id, current.revision),
@@ -206,10 +209,19 @@ test("pickup bindings accept an asynchronous service without opening SQLite", as
     async () => "",
   );
   const actor = { id: "owner", permissions: ["pickup:read", "pickup:select"] };
-  assert.deepEqual(
+  const { interaction, ...opened } = pickupRead.parse(
     (await actions.open_pickups.invoke(actor, { taskId })).data,
-    snapshot,
   );
+  assert.deepEqual(opened, snapshot);
+  assert.deepEqual(interaction, {
+    status: "needs_input",
+    question: "Which pickup would you like to change?",
+    options: snapshot.reservations.map(({ id, label, time }) => ({
+      value: id,
+      label,
+      detail: time,
+    })),
+  });
   await assert.rejects(
     actions.select_pickup.invoke(actor, {
       taskId,

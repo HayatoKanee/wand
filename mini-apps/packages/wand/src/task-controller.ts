@@ -15,6 +15,8 @@ export interface TaskHost {
   call(command: Command): Promise<TaskResponse>;
   /** Return false if the host cannot carry this reference to the next turn. */
   share?(taskId: string, revision: number): Promise<boolean | void>;
+  /** Only after a gesture. Sends a read reference for this exact answer. */
+  explain?(taskId: string, expectedRevision: number): Promise<boolean>;
   close(): Promise<void>;
 }
 
@@ -128,6 +130,13 @@ export function connectTask(
     void share(snapshot);
   }
 
+  function finishCall() {
+    if (phase !== "calling") return;
+    phase = "ready";
+    pending = "";
+    update();
+  }
+
   async function invoke(build: (current: Session) => Command) {
     if (phase !== "ready" || !session) return;
     let command: Command;
@@ -156,11 +165,36 @@ export function connectTask(
           ? "Unable to refresh the task. Try again."
           : "Could not confirm the result. Refresh or retry the same change.";
     } finally {
-      if (phase === "calling") {
-        phase = "ready";
-        pending = "";
-        update();
+      finishCall();
+    }
+  }
+
+  async function sendAnswer() {
+    const source = snapshot;
+    if (
+      phase !== "ready" ||
+      error ||
+      !host.explain ||
+      !source?.taskId ||
+      source.interaction?.status !== "answered"
+    )
+      return;
+    phase = "calling";
+    pending = "Sending…";
+    update();
+    let sent = false;
+    try {
+      sent = await host.explain(source.taskId, source.revision);
+    } catch {
+      // A host may decline a message. Keep the saved choice and its reference.
+    } finally {
+      if (phase === "calling" && source === snapshot) {
+        needsReference = !sent;
+        status = sent
+          ? "Choice sent to chat."
+          : "Your host could not send this choice.";
       }
+      finishCall();
     }
   }
 
@@ -195,6 +229,7 @@ export function connectTask(
   update();
   void start();
   return {
+    sendAnswer,
     submit: (source: Snapshot, name: string, input: object) =>
       invoke((current) => {
         if (snapshot !== source) throw new Error("The task has changed.");

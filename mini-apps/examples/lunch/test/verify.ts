@@ -6,7 +6,11 @@ import {
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
 import { validateProfile } from "@wand/sdk";
-import { pickupActions, pickupState } from "../src/pickup/contract.ts";
+import {
+  pickupActions,
+  pickupRead,
+  pickupState,
+} from "../src/pickup/contract.ts";
 
 const client = new Client({ name: "wand-install-check", version: "1.0.0" });
 async function read(taskId?: string) {
@@ -15,7 +19,27 @@ async function read(taskId?: string) {
     arguments: taskId ? { taskId } : {},
   });
   assert.ok(!result.isError, "Opening the task failed.");
-  const state = pickupState.parse(result.structuredContent);
+  const { interaction, ...state } = pickupRead.parse(result.structuredContent);
+  if (state.selectedId === null) {
+    assert.equal(interaction.status, "needs_input");
+    assert.deepEqual(
+      interaction.options.map((option) => option.value),
+      state.reservations.map((r) => r.id),
+    );
+    assert.ok(
+      result.content.some(
+        (p) =>
+          p.type === "text" &&
+          p.text.includes("No reservation selected") &&
+          p.text.includes(interaction.question) &&
+          interaction.options.every((item) => p.text.includes(item.label)),
+      ),
+      "The text answer must say a choice is missing and show the options.",
+    );
+  } else {
+    assert.equal(interaction.status, "answered");
+    assert.equal(interaction.answer.value, state.selectedId);
+  }
   assert.ok(
     result.content.some(
       (part) => part.type === "text" && part.text.includes(state.taskId),

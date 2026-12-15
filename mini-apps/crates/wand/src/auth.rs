@@ -1,15 +1,10 @@
+use crate::contract::Actor;
 use anyhow::{Result, anyhow, ensure};
 use axum::http::{HeaderMap, header};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use subtle::ConstantTimeEq;
-
-#[derive(Clone, Serialize)]
-pub struct Actor {
-    pub id: String,
-    pub permissions: Vec<String>,
-}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

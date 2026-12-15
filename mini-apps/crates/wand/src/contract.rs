@@ -1,8 +1,7 @@
 //! The runtime reads a subset of the open profile after independent validation.
 //! Keep the original JSON intact for hosts that read the full manifest.
-use crate::auth::Actor;
 use anyhow::{Result, ensure};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 
@@ -79,16 +78,57 @@ enum Approval {
     Required,
 }
 
-impl Access {
-    pub fn authorize(&self, actor: &Actor) -> Result<(), &'static str> {
-        if !actor.permissions.contains(&self.permission) {
-            return Err("You are not authorized to perform this action.");
+#[derive(Clone, Serialize)]
+pub struct Actor {
+    pub id: String,
+    pub permissions: Vec<String>,
+}
+
+#[derive(Debug)]
+pub enum Rejection {
+    UnknownTool,
+    Denied(&'static str),
+}
+
+/// The worker only accepts a call checked against the named action's policy.
+/// The app still validates the arguments and enforces resource ownership.
+#[derive(Serialize)]
+pub struct Invocation<'a> {
+    name: &'a str,
+    actor: &'a Actor,
+    args: Map<String, Value>,
+}
+
+impl<'a> Invocation<'a> {
+    pub fn authorize(
+        access: &BTreeMap<String, Access>,
+        name: &'a str,
+        actor: &'a Actor,
+        args: Map<String, Value>,
+    ) -> Result<Self, Rejection> {
+        let rule = access.get(name).ok_or(Rejection::UnknownTool)?;
+        if !actor.permissions.contains(&rule.permission) {
+            return Err(Rejection::Denied(
+                "You are not authorized to perform this action.",
+            ));
         }
-        if !matches!(self.approval, Approval::None) {
-            return Err("This action requires verified approval.");
+        if !matches!(rule.approval, Approval::None) {
+            return Err(Rejection::Denied("This action requires verified approval."));
         }
-        Ok(())
+        Ok(Self { name, actor, args })
     }
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(untagged, deny_unknown_fields)]
+pub enum Outcome {
+    Success {
+        data: Map<String, Value>,
+        text: String,
+    },
+    Rejected {
+        error: String,
+    },
 }
 
 impl Descriptor {
@@ -132,7 +172,32 @@ mod tests {
             json!({"permission":"submit","approval":"required","visibility":"app"}),
         )
         .unwrap();
-        assert!(access.authorize(&actor).unwrap_err().contains("approval"));
+        let rules = BTreeMap::from([("submit".into(), access)]);
+        assert!(matches!(
+            Invocation::authorize(&rules, "submit", &actor, Map::new()),
+            Err(Rejection::Denied(message)) if message.contains("approval")
+        ));
+    }
+
+    #[test]
+    fn a_call_uses_the_named_permission_and_keeps_tool_arguments_separate_from_identity() {
+        let actor = Actor {
+            id: "reader".into(),
+            permissions: vec!["read".into()],
+        };
+        let rules = serde_json::from_value(json!({
+            "open": {"permission":"read","approval":"none"},
+            "edit": {"permission":"write","approval":"none"}
+        }))
+        .unwrap();
+        let args = Map::from_iter([("actor".into(), json!("other"))]);
+        let call = |name| Invocation::authorize(&rules, name, &actor, args.clone());
+        assert!(matches!(call("missing"), Err(Rejection::UnknownTool)));
+        assert!(matches!(call("edit"), Err(Rejection::Denied(_))));
+        assert_eq!(
+            serde_json::to_value(call("open").unwrap()).unwrap(),
+            json!({"name":"open", "actor":{"id":"reader","permissions":["read"]}, "args":args})
+        );
     }
 
     #[test]

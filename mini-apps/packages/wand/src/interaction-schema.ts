@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { featureKey, toolNames } from "./named.js";
 import {
   taskEditFields,
   taskFields,
@@ -51,7 +52,7 @@ const key = z
   );
 export const viewConfig = z
   .strictObject({
-    name: z.string().regex(/^[a-z][a-z0-9_-]{0,58}$/),
+    name: z.string().regex(featureKey),
     title: label,
     selectable: z.boolean(),
     fields: z
@@ -63,7 +64,8 @@ export const viewConfig = z
       .optional(),
   })
   .refine(
-    (config) => !config.selectable || config.name.length <= 57,
+    (config) =>
+      !config.selectable || toolNames(config.name).select.length <= 64,
     "Use at most 57 characters for a selectable feature.",
   );
 export type ViewConfig = z.output<typeof viewConfig>;
@@ -110,6 +112,7 @@ export const modelPayload = z.strictObject({
 /** Reconstruct the same strict task and write schemas on both sides. */
 export function interactionTask(config: ViewConfig) {
   const { name, fields, selectable } = config;
+  const tools = toolNames(name);
   const values =
     fields &&
     z.strictObject(
@@ -135,12 +138,12 @@ export function interactionTask(config: ViewConfig) {
       : result;
   const actions: TaskActions = {};
   if (selectable)
-    actions[`select_${name}`] = z.strictObject({
+    actions[tools.select] = z.strictObject({
       ...taskEditFields,
       part: partName,
     });
   if (values)
-    actions[`save_${name}`] = z.strictObject({
+    actions[tools.save] = z.strictObject({
       ...taskEditFields,
       ...(selectable && { part: partName }),
       values,
@@ -150,9 +153,10 @@ export function interactionTask(config: ViewConfig) {
     title: config.title,
     state,
     actions,
-    launch: `open_${name}`,
+    tools,
+    launch: tools.open,
     handoff: {
-      name: `read_${name}`,
+      name: tools.read,
       description: `Read the saved ${config.title} for this conversation's taskId without opening a view. Always read the latest revision before editing. If the task is unclear, ask which one.`,
     },
     // The prebuilt renderer consumes the validated state directly.

@@ -1,12 +1,11 @@
 use crate::{
-    contract::{Descriptor, Profile},
+    contract::{Descriptor, Invocation, Outcome, Profile},
     storage,
 };
 use anyhow::{Context as _, Result, anyhow, ensure};
 use rquickjs::{CatchResultExt, Context, Ctx, Exception, Function, Object, Promise, Runtime};
 use rusqlite::Connection;
 use serde::Deserialize;
-use serde_json::{Map, Value};
 use std::{
     collections::BTreeMap,
     fs::File,
@@ -157,18 +156,6 @@ pub struct Description {
     pub raw: String,
 }
 
-#[derive(Deserialize, Debug)]
-#[serde(untagged, deny_unknown_fields)]
-pub enum Outcome {
-    Success {
-        data: Map<String, Value>,
-        text: String,
-    },
-    Rejected {
-        error: String,
-    },
-}
-
 struct Call {
     input: String,
     deadline: Instant,
@@ -200,12 +187,12 @@ impl Runner {
         Ok(Self(tx))
     }
 
-    pub async fn invoke(&self, input: Value) -> Result<Outcome> {
+    pub async fn invoke(&self, input: Invocation<'_>) -> Result<Outcome> {
         let (reply, result) = oneshot::channel();
         let deadline = Instant::now() + CALL_BUDGET;
         self.0
             .try_send(Call {
-                input: input.to_string(),
+                input: serde_json::to_string(&input)?,
                 deadline,
                 reply,
             })
@@ -217,7 +204,7 @@ impl Runner {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use crate::contract::Actor;
 
     fn fixture(body: &str) -> Arc<Bundle> {
         let profile = include_str!("../../../packages/wand/fixtures/valid.json");
@@ -253,9 +240,20 @@ mod tests {
         );
         let descriptor = bundle.inspect().unwrap();
         assert_eq!(descriptor.html["pickup"], "<main>Choose</main>");
+        let rules = descriptor
+            .profile
+            .actions
+            .into_iter()
+            .map(|(name, action)| (name, action.access))
+            .collect();
+        let actor = Actor {
+            id: "alex".into(),
+            permissions: vec!["pickup:read".into()],
+        };
         let runner = Runner::start(bundle, descriptor.raw, Path::new(":memory:")).unwrap();
         for count in 1..=2 {
-            let outcome = runner.invoke(json!({})).await.unwrap();
+            let call = Invocation::authorize(&rules, "open", &actor, Default::default()).unwrap();
+            let outcome = runner.invoke(call).await.unwrap();
             let Outcome::Success { data, text } = outcome else {
                 panic!("expected an accepted action");
             };

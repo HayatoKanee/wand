@@ -363,7 +363,7 @@ try {
             ...(comparison
               ? [
                   "--grep",
-                  "the second authenticated workflow",
+                  "the second authenticated workflow|the person can hand back one saved answer",
                   "--timeout",
                   "120000",
                 ]

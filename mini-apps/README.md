@@ -1,17 +1,19 @@
 # Wand
 
-**Build MCP Apps in TypeScript.** A person chooses an item in chat. The assistant reads the saved choice and continues the same task. Run the app with Wand's Rust server or register it on a server you already run.
+**Build human interfaces for software operated by AI agents.** When an agent needs a decision, your app shows the relevant choices in chat. A person picks one. The agent reads the saved answer and continues the same task.
+
+Write the interaction in TypeScript and ship it as an MCP App. Run it with Wand's Rust server or register it on a server you already run.
 
 | What the person says or does | What happens                                                                                                 |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | “How much is lunch?”         | The assistant calls `read_cart` and answers **£8.80**.                                                       |
-| “Let me pick a reservation.” | The assistant opens the app's picker. The host renders its HTML.                                             |
-| Taps **Rice lunch**          | The view saves the selection through MCP. The host receives a task reference.                                |
+| “Let me pick a reservation.” | The picker asks **Which pickup would you like to change?** The assistant waits.                              |
+| Taps **Rice lunch**          | The app saves the choice. Both pickup times stay the same.                                                   |
 | “Move that one to 1 pm.”     | The assistant reads the saved selection and requests the change. Rice moves to 13:00. Noodles stay at 11:30. |
 
 The developer decides which actions a person, the assistant or both can use. The assistant can choose between answering, asking a question and opening the controls. The product service checks permission, ownership and the current selection on every change.
 
-[Verify a second workflow](docs/team-trial.md) · [Add to an existing service](docs/existing-projects.md) · [Choose a model or form](docs/interactions.md)
+[Ask for one choice](docs/tasks.md#ask-for-one-choice) · [Add to an existing service](docs/existing-projects.md) · [Choose a model or form](docs/interactions.md) · [Verify a second workflow](docs/team-trial.md)
 
 ## Run it
 
@@ -89,7 +91,9 @@ For an app created with `wand init`, follow the [standalone instructions](exampl
 
 ## What an app author writes
 
-Choose the smallest interaction the person needs. For a model, run one of these commands in the existing product package.
+Choose the smallest interaction the person needs. For a choice like the [pickup reservation](examples/lunch/src/pickup/task.ts), add `ask: "select_pickup"` to the task's `handoff`. Wand uses the existing selector's title as the question and reads the answer from saved state. The agent receives `needs_input`, `answered` or `unavailable`. [See what each state means](docs/tasks.md#ask-for-one-choice)
+
+For a 3D model, run one of these commands in the existing product package.
 
 | Person can          | Generate                                     | Methods to supply                |
 | ------------------- | -------------------------------------------- | -------------------------------- |
@@ -134,6 +138,8 @@ The [working app](examples/lunch/src/server/app.ts) binds each feature to a smal
 The native runtime embeds QuickJS and exposes SQLite, UUIDs and bundled views. Use the Node adapter for network-dependent product services. The server currently uses local bearer accounts. Paid actions requiring verified approval remain blocked. [Security and deployment boundaries](SECURITY.md)
 
 ## Upgrading
+
+When opting into `handoff.ask`, [update strict read parsers](docs/tasks.md#adopt-this-on-an-existing-task) for the new `interaction` field. The lunch starter demonstrates the change in [app version 0.4.0](examples/lunch/README.md#upgrade-the-lunch-app-from-030). Existing tasks without `ask` retain their schemas.
 
 From beta.9, update the CLI and SDK together for the new model modes. The original `--view model` still creates a viewer. Keep edited files and [add the selection or edit bindings](docs/interactions.md#let-the-person-point-then-let-either-participant-edit) by hand. The CLI refuses to replace a different module or test. Rebuild the app to get the new feedback and conflict recovery. Existing tool names, profile 0.1 and saved data are unchanged.
 

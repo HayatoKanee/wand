@@ -4,7 +4,9 @@ import type { Client } from "@modelcontextprotocol/client";
 import { connect, createHost } from "./host.ts";
 import { taskContext } from "../packages/wand/dist/task.js";
 import { cartSnapshotSchema } from "../examples/lunch/src/cart/contract.ts";
-import { pickupState } from "../examples/lunch/src/pickup/contract.ts";
+import { pickupRead } from "../examples/lunch/src/pickup/contract.ts";
+import createApp from "../examples/lunch/src/server/app.ts";
+import { nodeRuntime } from "../examples/lunch/src/server/node.ts";
 
 const ownerToken = process.env.WAND_TEST_TOKEN!;
 const otherToken = process.env.WAND_TEST_OTHER_TOKEN!;
@@ -57,7 +59,11 @@ test("a pickup retry recovers the original selection after a lost reply", async 
       name: "read_pickups",
       arguments: { taskId },
     });
-    const saved = pickupState.parse(result.structuredContent);
+    const saved = pickupRead.parse(result.structuredContent);
+    expect(saved.interaction).toMatchObject({
+      status: "answered",
+      answer: { label: "Rice lunch", value: saved.selectedId },
+    });
     expect(saved.revision).toBe(1);
     expect(
       saved.reservations.find((r) => r.id === saved.selectedId)?.label,
@@ -103,6 +109,96 @@ test("a cart retry reuses the committed edit after a lost reply", async ({
   }
 });
 
+test("the person can hand back one saved answer without authorizing an edit", async ({
+  page,
+  baseURL,
+}) => {
+  const endpoint = new URL("/api/mcp", baseURL);
+  const sent: string[] = [];
+  const a = await createHost(page, endpoint, undefined, {
+    context: "none",
+    message: (text) => {
+      sent.push(text);
+      return true;
+    },
+  });
+  const otherPage = await page.context().newPage();
+  const b = await createHost(otherPage, endpoint, undefined, {
+    context: "text",
+    message: () => false,
+  });
+  const widget = await connect(endpoint, recoveryToken, true);
+  const agent = await connect(endpoint, recoveryToken);
+  const read = (taskId: string, expectedRevision?: number) =>
+    agent.callTool({
+      name: "read_pickups",
+      arguments: { taskId, expectedRevision },
+    });
+  try {
+    const initial = pickupRead.parse(
+      (await a.open(widget, "pickups")).structuredContent,
+    );
+    const send = a.frame.getByRole("button", { name: "Send choice to chat" });
+    await expect(send).toBeHidden();
+    await a.frame.getByRole("button", { name: "Rice lunch" }).click();
+    await expect(send).toBeEnabled();
+    expect(sent).toEqual([]);
+    const rice = pickupRead.parse(
+      (await read(initial.taskId)).structuredContent,
+    );
+    await send.click();
+    await expect(a.frame.getByRole("status")).toContainText("Choice sent");
+    const ref = { taskId: rice.taskId, expectedRevision: rice.revision };
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain(`read_pickups(${JSON.stringify(ref)})`);
+    expect(sent[0]).not.toMatch(/lunch|reschedule_pickup|select_pickup/i);
+    expect(
+      (await read(ref.taskId, ref.expectedRevision)).structuredContent,
+    ).toEqual(rice);
+
+    const second = pickupRead.parse(
+      (await b.open(widget, "pickups")).structuredContent,
+    );
+    expect(second.taskId).not.toBe(rice.taskId);
+    await b.frame.getByRole("button", { name: "Noodle lunch" }).click();
+    await b.frame.getByRole("button", { name: "Send choice to chat" }).click();
+    await expect(b.frame.getByRole("status")).toContainText(
+      "Use the task reference",
+    );
+    await b.frame.getByText("Task reference", { exact: true }).click();
+    await expect(b.frame.locator("details code")).toHaveText(second.taskId);
+    const stale = await read(ref.taskId, ref.expectedRevision);
+    expect(stale.isError).toBe(true);
+    expect(stale.structuredContent).toBeUndefined();
+    const noodles = pickupRead.parse(
+      (await read(second.taskId)).structuredContent,
+    );
+    expect(noodles.interaction).toMatchObject({
+      status: "answered",
+      answer: { label: "Noodle lunch" },
+    });
+    const secondRef = {
+      taskId: noodles.taskId,
+      expectedRevision: noodles.revision,
+    };
+    await expect.poll(b.context).toEqual([
+      {
+        type: "text",
+        text: `Resume with read_pickups(${JSON.stringify(secondRef)}) at revision ${noodles.revision}.`,
+      },
+    ]);
+    const refreshed = pickupRead.parse(
+      (await read(rice.taskId)).structuredContent,
+    );
+    expect(refreshed.interaction).toEqual(rice.interaction);
+    expect(refreshed.reservations).toEqual(initial.reservations);
+    expect(noodles.reservations).toEqual(initial.reservations);
+    expect(sent).toHaveLength(1);
+  } finally {
+    await Promise.all([otherPage.close(), widget.close(), agent.close()]);
+  }
+});
+
 test("the second authenticated workflow selects one pickup in its view and resumes the agent's change", async ({
   page,
   baseURL,
@@ -115,7 +211,19 @@ test("the second authenticated workflow selects one pickup in its view and resum
   const other = await connect(url, otherToken);
   const reader = await connect(url, readOnlyToken, true);
   try {
-    await host.open(widget, "pickups");
+    const opened = await host.open(widget, "pickups");
+    const { interaction } = pickupRead.parse(opened.structuredContent);
+    expect(interaction).toMatchObject({
+      status: "needs_input",
+      options: [{ label: "Noodle lunch" }, { label: "Rice lunch" }],
+    });
+    await expect(
+      frame.getByText(interaction.question, { exact: true }),
+    ).toBeVisible();
+    expect(opened.content).toContainEqual({
+      type: "text",
+      text: expect.stringContaining(interaction.question),
+    });
     const rice = frame.getByRole("button", { name: "Rice lunch" });
     await rice.click();
     await expect(rice).toHaveAttribute("aria-pressed", "true");
@@ -124,7 +232,25 @@ test("the second authenticated workflow selects one pickup in its view and resum
         name: taskId ? "read_pickups" : "open_pickups",
         arguments: taskId ? { taskId } : {},
       });
-      const state = pickupState.parse(response.structuredContent);
+      const { interaction, ...state } = pickupRead.parse(
+        response.structuredContent,
+      );
+      if (state.selectedId === null) {
+        expect(interaction.status).toBe("needs_input");
+      } else {
+        const selected = state.reservations.find(
+          (item) => item.id === state.selectedId,
+        )!;
+        expect(interaction).toEqual({
+          status: "answered",
+          question: "Which pickup would you like to change?",
+          answer: {
+            value: selected.id,
+            label: selected.label,
+            detail: selected.time,
+          },
+        });
+      }
       expect(response.content).toContainEqual({
         type: "text",
         text: expect.stringContaining(state.taskId),
@@ -137,6 +263,7 @@ test("the second authenticated workflow selects one pickup in its view and resum
       .toMatchObject({ name: "read_pickups", revision: 1 });
     const hint = taskContext.parse(host.context());
     const { taskId } = hint.arguments;
+    expect(hint.arguments).toEqual({ taskId, expectedRevision: 1 });
     const first = await read(owner, taskId),
       otherFirst = await read(other);
     expect(hint.revision).toBe(first.revision);
@@ -374,6 +501,48 @@ test("widget and agent edit the same authorized, resumable draft through MCP App
 test("the starter only serves its API routes", async ({ request }) => {
   for (const path of ["/", "/preview", "/sandbox"])
     expect((await request.get(path)).status(), path).toBe(404);
+});
+
+// Run the same contract against the packed Rust and Next.js consumers.
+test("the running MCP catalog matches the app definition", async ({
+  baseURL,
+  request,
+}) => {
+  const app = createApp(nodeRuntime(":memory:"));
+  const { profile } = app;
+  expect(await (await request.get("/api/profile")).json()).toEqual(profile);
+  const client = await connect(new URL("/api/mcp", baseURL), ownerToken, true);
+  try {
+    expect(client.getInstructions()).toBe(app.instructions);
+    const { tools } = await client.listTools();
+    expect(tools.map((tool) => tool.name).sort()).toEqual(
+      Object.keys(profile.actions).sort(),
+    );
+    for (const tool of tools) {
+      const action = profile.actions[tool.name]!;
+      expect(tool.description).toBe(action.description);
+      expect(tool.inputSchema).toEqual(action.inputSchema);
+      expect(tool.outputSchema).toEqual(action.outputSchema);
+      expect(tool.annotations?.readOnlyHint).toBe(action.effect === "read");
+    }
+    const { resources } = await client.listResources();
+    expect(resources).toHaveLength(Object.keys(profile.views).length);
+    for (const entry of Object.values(profile.entries)) {
+      const uri = `ui://${profile.id}/${entry.view}.html`;
+      expect(resources).toContainEqual(
+        expect.objectContaining({
+          uri,
+          name: entry.view,
+          title: profile.views[entry.view]!.title,
+          mimeType: "text/html;profile=mcp-app",
+        }),
+      );
+      const launch = tools.find((tool) => tool.name === entry.launch);
+      expect(launch?._meta?.ui).toMatchObject({ resourceUri: uri });
+    }
+  } finally {
+    await client.close();
+  }
 });
 
 test("the host can offer a text answer, an editor and an app-only choice", async ({

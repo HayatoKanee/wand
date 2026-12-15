@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { defineAction, type Actor } from "./action.js";
-import { named } from "./named.js";
+import { featureKey, named, toolNames } from "./named.js";
 import { summaryHtml } from "./summary-html.js";
 import { summaryState } from "./summary-state.js";
 
@@ -15,10 +15,9 @@ export function defineSummary<const Name extends string>(options: {
   read: SummaryReader;
 }) {
   const { name, title, permission, read } = options;
-  if (!/^[a-z][a-z0-9_-]{0,58}$/.test(name))
+  if (!featureKey.test(name))
     throw new Error("Use a lowercase feature key of at most 59 characters.");
-  const launch = `open_${name}` as const;
-  const resume = `read_${name}` as const;
+  const { open: launch, read: resume } = toolNames(name);
   const shared = {
     permission,
     effect: "read" as const,
