@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 
 const base = process.argv[2] === "standalone" ? "" : "examples/lunch/";
+const permissions = process.argv.slice(3);
 const relativeFile = base + ".wand/identities.json";
 const envFile = new URL("../" + relativeFile, import.meta.url);
 await mkdir(new URL(".", envFile), { recursive: true, mode: 0o700 });
@@ -9,13 +10,15 @@ const identities = [
   {
     id: "developer",
     token: randomBytes(32).toString("base64url"),
-    permissions: [
-      "cart:read",
-      "cart:write",
-      "pickup:read",
-      "pickup:select",
-      "pickup:reschedule",
-    ],
+    permissions: permissions.length
+      ? permissions
+      : [
+          "cart:read",
+          "cart:write",
+          "pickup:read",
+          "pickup:select",
+          "pickup:reschedule",
+        ],
   },
 ];
 

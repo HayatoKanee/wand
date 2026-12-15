@@ -54,8 +54,14 @@ async function checkNative(platform) {
   // A file in the caller's directory must not shadow the shipped starter.
   await writeFile(join(cwd, starterFile), "unrelated archive");
   await run(binary, ["init", "lunch"], { env, cwd });
+  await run(binary, ["init", "project", "--template", "minimal"], { env, cwd });
   const sdk = await readFile(join(release, sdkFile));
   assert(sdk.equals(await readFile(join(cwd, "lunch", "vendor", sdkFile))));
+  assert(sdk.equals(await readFile(join(cwd, "project", "vendor", sdkFile))));
+  for (const app of ["lunch", "project"])
+    assert(!(await readdir(join(cwd, app))).includes(".templates"));
+  assert.deepEqual(await readdir(join(cwd, "project", "src")), ["server"]);
+  assert(!(await readdir(join(cwd, "project"))).includes("widget"));
   const service = join(cwd, "service");
   await mkdir(service);
   await writeFile(
@@ -179,8 +185,9 @@ async function checkNpm(platform, platforms) {
     await cli("init", "lunch");
     const manifest = JSON.parse(await readFile(join(app, "package.json")));
     assert.equal(manifest.devDependencies["@wand/cli"], version);
-    await cli("init", "offline", "--no-install");
+    await cli("init", "offline", "--template", "minimal", "--no-install");
     const offline = join(cwd, "offline");
+    assert.deepEqual(await readdir(join(offline, "src")), ["server"]);
     assert(!(await readdir(offline)).includes("node_modules"));
     assert.equal(
       JSON.parse(await readFile(join(offline, "package.json"))).devDependencies[

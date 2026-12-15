@@ -27,6 +27,8 @@ Choose one command in the package that owns the service. Use the product's featu
 
 ## Extend a standalone app
 
+For a new product use `wand init my-app --template minimal`. Replace the status read in `src/server/app.ts` and update the test permissions. Its `pnpm verify` checks the compiled catalog and resources without invoking product actions. Add tests for the service and the handoff. Use `wand init lunch` for a worked example with a cart and pickup reservations.
+
 Locate the app by its `src/server/app.ts`. In the framework checkout, use `examples/lunch` as the app directory. Run `pnpm install --frozen-lockfile --ignore-scripts` at the workspace root or in the extracted starter. In the workspace, `pnpm verify` builds the CLI and SDK. Run subsequent CLI commands in the app directory with `../../target/debug` on PATH.
 
 ## Decide what each participant can do
@@ -44,7 +46,7 @@ For one saved choice, use `defineChoice` from `@wand/sdk/choice` or the generate
 Use a built-in view when it fits. In an existing package, `wand add design --view model` generates a read-only model and `wand add draft --view form` generates a draft. In an existing app use `defineModel` from `@wand/sdk/model` or `defineForm` from `@wand/sdk/form`. No widget directory is needed. Return `{ taskId, revision, summary }` plus the declared values from your service. Authorize the separate base64 GLB read for the exact revision. Only expose form submission to the assistant with `visibility: "both"` when the product allows it. Explain when to open once and wait for the person, then read the saved task before an edit.
 
 1. Add a small service boundary with the operations the task needs. Persist by account and task. Save a receipt keyed by operation ID and input for each write. Reuse that ID after a lost response.
-2. For choices with additional controls, follow `src/pickup/task.ts` and `src/pickup/feature.ts`. For other actions use `defineAction` with strict input, structured output, and a concise text summary. Register the feature once in `src/server/app.ts`.
+2. For choices with additional controls, see the lunch example's `src/pickup/task.ts` and `src/pickup/feature.ts`. For other actions use `defineAction` with strict input, structured output, and a concise text summary. Register the feature once in `src/server/app.ts`.
 3. Add a view only where it helps. Load it with `runtime.readView("name")` from `widget/name/index.html`. Keep service code and credentials out of views. The Rust runner supplies SQLite and UUIDs. Keep Node imports out of the portable entry.
 4. On a scoped task, set `handoff: { name, description }` to generate a model-only read that requires the task ID. For a decision the person owns, add `ask` with the action name of one `Select`. Write its title as a question and expose only option values, labels and details suitable for the model. Keep the view pure. It also runs on the server for these reads.
 5. Use `defineApp({ instructions, ... })` to explain when to ask and wait (`needs_input`), stop (`unavailable`) or use a saved answer (`answered`). Read the exact task with `expectedRevision` when supplied. If stale or ambiguous, ask the person to check the choice. A selection alone never requests a further edit.

@@ -10,7 +10,7 @@ The first release uses the host's sandboxed HTML view and text tools. A future m
 
 ## Start here
 
-**Building a product with Wand?** In an existing package, use [`wand add`](docs/existing-projects.md) and connect a product read to your authenticated server. For a new app, follow the [starter guide](examples/lunch/README.md), [app-author instructions](examples/lunch/AGENTS.md) and [wand-app skill](.agents/skills/wand-app/SKILL.md). They travel with the installable starter. Use the pickup workflow as a working example when you add a capability.
+**Building a product with Wand?** In an existing package, use [`wand add`](docs/existing-projects.md) and connect a product read to your authenticated server. For a new product, run `wand init my-app --template minimal` and follow the [minimal guide](scripts/starter/minimal/README.md). Use the [lunch starter](examples/lunch/README.md) for a working pickup example. Each installation includes its own app-author instructions and the [wand-app skill](.agents/skills/wand-app/SKILL.md).
 
 **Working on the framework?** Run commands from the directory containing this file. In the public repository this is `mini-apps/`. Use Rust 1.92 or newer, the Node 26 LTS version in [.node-version](.node-version) and the native pnpm version in [package.json](package.json). Keep Node 24 compatibility for existing users. Start with `pnpm install --frozen-lockfile --ignore-scripts` and `pnpm --filter @wand/sdk build`.
 
@@ -26,7 +26,7 @@ The first release uses the host's sandboxed HTML view and text tools. A future m
 | Independent profile validation | [Rust CLI](crates/wand-check/README.md) and [fixtures](packages/wand/fixtures) | Run `cargo test --locked -p wand-check` alongside SDK profile tests. |
 | A product workflow | [Pickup service and actions](examples/lunch/src/pickup), [MYFATE and JJSKIN services](tests/fixtures/products/src/server) | Run `pnpm --filter @wand/lunch test` or `pnpm --filter @wand/products test` for the app you changed. |
 | Installer or CLI delivery | [Native installer](scripts/install.sh.in), [npm launcher](scripts/npm-cli.mjs) and [installer checks](scripts/verify-install.mjs) | Pack with `WAND_CLI_DIR`, then run `pnpm test:install` on Node 26 and 24. See [release instructions](docs/release.md). Use the local registry for tests. |
-| What an external team installs | [Release packer](scripts/pack-beta.mjs) and [clean-consumer tests](scripts/verify-package.mjs) | After SDK archive or starter dependency changes, run `pnpm beta:lock` and review the starter lockfile. `pnpm beta:pack` creates the archives. Run `pnpm test:e2e` to install and exercise a fresh copy. |
+| What an external team installs | [Release packer](scripts/pack-beta.mjs) and [clean-consumer tests](scripts/verify-package.mjs) | After SDK archive or starter dependency changes, run `pnpm beta:lock` and review both starter lockfiles. `pnpm beta:pack` creates the archives. Run `pnpm test:e2e` to install and exercise a fresh copy. |
 
 ## Product model
 

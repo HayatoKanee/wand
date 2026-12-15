@@ -42,17 +42,17 @@ The compiled app runs without Node. To use a prebuilt CLI on Apple silicon or Li
 
 ### New app
 
-From a directory outside this workspace, create and verify a standalone app.
+From a directory outside this workspace, create a standalone app with one authenticated read.
 
 ```sh
-wand init my-app
+wand init my-app --template minimal
 cd my-app
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm verify
 wand inspect
 ```
 
-The [starter guide](examples/lunch/README.md) covers connecting a host, adding a task and serving the compiled app with Rust.
+Expect **Verified 2 MCP tools and 1 entry.** Edit `src/server/app.ts` to supply your own read. The [minimal guide](scripts/starter/minimal/README.md) covers the text answer, the refreshable view and deployment. For the worked example with a cart and pickup reservations, run `wand init lunch` and follow the [lunch guide](examples/lunch/README.md).
 
 ### Existing project
 
@@ -172,7 +172,7 @@ pnpm test:e2e
 
 Run `pnpm test:install` against a [build with native archives](docs/release.md#build-release-archives) when changing how developers install Wand. The [browser suite](tests/lunch.spec.ts) installs a clean consumer and exercises both the Rust server and the Next.js adapter. The [local model check](docs/agent-test.md) uses real model tool calls and a browser. It runs only on request. [Release checks](docs/release.md) also deploy a minimal Linux container, add a workflow and check receipts after restart.
 
-Run `pnpm schema` after a schema change. Run `pnpm beta:lock` and review the starter lockfile when the SDK archive or starter dependencies change.
+Run `pnpm schema` after a schema change. Run `pnpm beta:lock` and review both starter lockfiles when the SDK archive or starter dependencies change.
 
 ## Join the project
 

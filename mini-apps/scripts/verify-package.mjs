@@ -1,15 +1,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import {
-  cp,
-  mkdtemp,
-  readFile,
-  rename,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { startCatalog } from "../tests/fixtures/catalog.mjs";
 import { tmpdir } from "node:os";
@@ -137,7 +129,13 @@ try {
       if (starterApp) {
         execFileSync(
           binary,
-          ["init", consumer, "--starter", join(release, starter)],
+          [
+            "init",
+            consumer,
+            "--starter",
+            join(release, starter),
+            ...(suite === "interactions" ? ["--template", "minimal"] : []),
+          ],
           { stdio: "inherit" },
         );
         const skill = ".agents/skills/wand-app/SKILL.md";
@@ -165,15 +163,32 @@ try {
           consumer,
         );
         if (suite === "interactions") {
-          // Build an app with no widget source directory using only the packed SDK.
+          for (const file of [
+            "widget",
+            "node_modules/react",
+            "node_modules/vite",
+            "src/pickup",
+          ])
+            await assert.rejects(stat(join(consumer, file)), {
+              code: "ENOENT",
+            });
+          await pnpm(["verify"], consumer, nativeEnv);
+          const profile = () =>
+            JSON.parse(
+              execFileSync(binary, ["inspect", "--profile"], {
+                cwd: consumer,
+                encoding: "utf8",
+              }),
+            );
+          assert.deepEqual(Object.keys(profile().actions).sort(), [
+            "open_status",
+            "read_status",
+          ]);
+          // Replace all sample code. The same tests must still discover every view.
           execFileSync(binary, ["add", "parts", "--view", "choice"], {
             cwd: consumer,
             stdio: "inherit",
           });
-          await rename(
-            join(consumer, "widget"),
-            join(temporary, "original-widget"),
-          );
           const app = await readFile(
             join(root, "tests/fixtures/interactions.ts"),
             "utf8",
@@ -182,6 +197,12 @@ try {
             join(consumer, "src/server/app.ts"),
             app.replace("__WAND_TEST_MODEL__", testModel()),
           );
+          await pnpm(["verify"], consumer, nativeEnv);
+          assert.deepEqual(Object.keys(profile().entries).sort(), [
+            "draft",
+            "parts",
+            "shape",
+          ]);
         }
         if (suite === "lunch") {
           assert.throws(
@@ -217,6 +238,12 @@ try {
             });
         }
         await pnpm(["setup"], consumer);
+        if (suite === "interactions") {
+          const identities = JSON.parse(
+            await readFile(join(consumer, ".wand/identities.json"), "utf8"),
+          );
+          assert.deepEqual(identities[0].permissions, ["status:read"]);
+        }
         assert.equal(
           (await stat(join(consumer, ".wand/identities.json"))).mode & 0o777,
           0o600,

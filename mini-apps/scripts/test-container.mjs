@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import {
   Client,
@@ -27,6 +27,7 @@ const identities = [
     id: "verification",
     token,
     permissions: [
+      "status:read",
       "cart:read",
       "cart:write",
       "pickup:read",
@@ -143,9 +144,9 @@ async function assertPickupView(client, title) {
 const images = [];
 let volume = false,
   container = false;
-function deploy(tag) {
+function deploy(tag, context = directory) {
   const image = `${name}:${tag}`;
-  execFileSync("docker", ["build", "-t", image, directory], {
+  execFileSync("docker", ["build", "-t", image, context], {
     stdio: "inherit",
   });
   images.push(image);
@@ -223,6 +224,48 @@ try {
     assert.match(address, /^127\.0\.0\.1:\d+$/);
     return connect("http://" + address);
   };
+  // The minimal image runs the bundle verified on the developer's machine.
+  // Its target executable can differ from the local CLI.
+  const binary = resolve(process.env.WAND_BINARY ?? "target/debug/wand");
+  const minimal = join(directory, ".minimal");
+  execFileSync(binary, [
+    "init",
+    minimal,
+    "--template",
+    "minimal",
+    "--starter",
+    join(release, archive),
+  ]);
+  for (const args of [
+    ["install", "--frozen-lockfile", "--ignore-scripts"],
+    ["verify"],
+  ]) {
+    execFileSync("pnpm", args, {
+      cwd: minimal,
+      env: {
+        ...process.env,
+        PATH: dirname(binary) + delimiter + process.env.PATH,
+      },
+      stdio: "inherit",
+    });
+  }
+  await copyFile(join(directory, "vendor/wand"), join(minimal, "vendor/wand"));
+  deploy("minimal", minimal);
+  const status = await deployedClient();
+  try {
+    const expected = { summary: "Connected" };
+    assert.deepEqual(await call(status, "read_status"), expected);
+    assert.deepEqual(await call(status, "open_status"), expected);
+  } finally {
+    await status.close();
+  }
+  docker("rm", "-f", name);
+  container = false;
+  await rm(minimal, { recursive: true });
+  console.log(
+    "The minimal image served the verified app through both status tools.",
+  );
+
   // Start with only the cart registered. Enable the second workflow in application code.
   const registration = join(directory, "src/server/app.ts");
   const source = await readFile(registration, "utf8");

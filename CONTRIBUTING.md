@@ -28,7 +28,7 @@ For a first change, compare [a valid pickup](mini-apps/packages/wand/fixtures/va
 | A view, tool or package boundary | Install Chromium with `pnpm exec playwright install chromium`, then run `pnpm test:e2e`. |
 | A guide | Follow the edited steps from the stated directory. Check the links and the result a reader should see. |
 
-When the SDK archive changes, including its fixtures or README, run `pnpm beta:lock` in `mini-apps/` and review the starter lockfile. See the [framework guide](mini-apps/AGENTS.md) for the test closest to your change and [verification instructions](mini-apps/README.md#verify-changes) for the wider suite.
+When the SDK archive changes, including its fixtures or README, run `pnpm beta:lock` in `mini-apps/` and review both starter lockfiles. See the [framework guide](mini-apps/AGENTS.md) for the test closest to your change and [verification instructions](mini-apps/README.md#verify-changes) for the wider suite.
 
 ### React UI workspace
 

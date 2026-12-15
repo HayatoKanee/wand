@@ -28,6 +28,9 @@ enum Command {
     /// Create a project from the matching release archive.
     Init {
         directory: PathBuf,
+        /// Start with the full handoff example or one authenticated read.
+        #[arg(long, value_enum, default_value = "lunch")]
+        template: project::Template,
         /// Explicit path to a trusted starter instead of the bundled archive.
         #[arg(long)]
         starter: Option<PathBuf>,
@@ -136,10 +139,11 @@ async fn main() -> Result<()> {
     match Cli::parse().command {
         Command::Init {
             directory,
+            template,
             starter,
             pin_cli,
             no_install,
-        } => project::init(&directory, starter, pin_cli && !no_install),
+        } => project::init(&directory, template, starter, pin_cli && !no_install),
         Command::Add(options) => add::run(options),
         Command::Build => project::build(),
         Command::Inspect { bundle, profile } => {

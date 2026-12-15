@@ -10,6 +10,24 @@ use std::{
 
 pub const APP: &str = ".wand/app.wand";
 
+#[derive(Clone, Copy, clap::ValueEnum)]
+pub enum Template {
+    Lunch,
+    Minimal,
+}
+
+impl Template {
+    // Both projects use the same SDK bytes. Keep the root archive usable as
+    // the original lunch starter when extracted directly by a build system.
+    fn destination(self, path: &Path) -> Option<&Path> {
+        match self {
+            Self::Lunch => (!path.starts_with(".templates")).then_some(path),
+            Self::Minimal if path.starts_with("vendor") => Some(path),
+            Self::Minimal => path.strip_prefix(".templates/minimal").ok(),
+        }
+    }
+}
+
 pub fn build() -> Result<()> {
     ensure!(
         Path::new("src/server/app.ts").is_file(),
@@ -45,7 +63,12 @@ pub(crate) fn beside_cli(name: &str) -> Result<PathBuf> {
         .with_file_name(name))
 }
 
-pub fn init(directory: &Path, starter: Option<PathBuf>, pin_cli: bool) -> Result<()> {
+pub fn init(
+    directory: &Path,
+    template: Template,
+    starter: Option<PathBuf>,
+    pin_cli: bool,
+) -> Result<()> {
     const STARTER: &str = concat!("wand-mini-app-starter-", env!("CARGO_PKG_VERSION"), ".tgz");
     let path = match starter {
         Some(p) => p,
@@ -54,7 +77,7 @@ pub fn init(directory: &Path, starter: Option<PathBuf>, pin_cli: bool) -> Result
     let input = File::open(&path)
         .with_context(|| format!("open {} or specify --starter <archive>", path.display()))?;
     fs::create_dir(directory).context("choose a new project directory")?;
-    if let Err(error) = extract(input, directory) {
+    if let Err(error) = extract(input, directory, template) {
         let _ = fs::remove_dir_all(directory);
         return Err(error);
     }
@@ -96,7 +119,7 @@ fn install_cli(directory: &Path) -> Result<()> {
     Ok(())
 }
 
-fn extract(input: File, directory: &Path) -> Result<()> {
+fn extract(input: File, directory: &Path, template: Template) -> Result<()> {
     let mut archive = tar::Archive::new(GzDecoder::new(input).take(32 * 1024 * 1024));
     for (index, entry) in archive.entries()?.enumerate() {
         ensure!(index < 2048, "too many starter files");
@@ -108,6 +131,9 @@ fn extract(input: File, directory: &Path) -> Result<()> {
                 .all(|c| matches!(c,Component::Normal(n) if n != ".git")),
             "invalid starter path"
         );
+        let Some(rel) = template.destination(rel) else {
+            continue;
+        };
         let target = directory.join(rel);
         if entry.header().entry_type().is_dir() {
             fs::create_dir_all(target)?;
@@ -124,8 +150,10 @@ fn extract(input: File, directory: &Path) -> Result<()> {
             io::copy(&mut entry, &mut file)?;
         }
     }
-    let package: serde_json::Value =
-        serde_json::from_reader(File::open(directory.join("package.json"))?)?;
+    let package: serde_json::Value = serde_json::from_reader(
+        File::open(directory.join("package.json"))
+            .context("starter lacks this template. Use the matching Wand release archive")?,
+    )?;
     ensure!(
         package["name"] == "wand-mini-app" && package["version"] == env!("CARGO_PKG_VERSION"),
         "use the starter matching this Wand version"

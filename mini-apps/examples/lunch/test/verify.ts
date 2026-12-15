@@ -1,11 +1,8 @@
 import { withTestServer } from "./server.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import {
-  Client,
-  StreamableHTTPClientTransport,
-} from "@modelcontextprotocol/client";
-import { validateProfile } from "@wand/sdk";
+import { Client } from "@modelcontextprotocol/client";
+import { verifyCatalog } from "./catalog.ts";
 import {
   pickupActions,
   pickupRead,
@@ -59,27 +56,16 @@ try {
 }
 
 async function verify(endpoint: URL, token: string) {
-  const profile = validateProfile(
-    await (await fetch(new URL("/api/profile", endpoint))).json(),
+  const { profile, tools, views } = await verifyCatalog(
+    client,
+    endpoint,
+    token,
   );
-  assert.equal((await fetch(endpoint, { method: "POST" })).status, 401);
-  assert.equal(
-    (
-      await fetch(endpoint, {
-        method: "POST",
-        headers: { Origin: "https://outside.invalid" },
-      })
-    ).status,
-    403,
-  );
-  const transport = new StreamableHTTPClientTransport(endpoint, {
-    requestInit: {
-      redirect: "error",
-      headers: { authorization: `Bearer ${token}` },
-    },
-  });
-  await client.connect(transport);
-  const { tools } = await client.listTools();
+  for (const [name, html] of views)
+    assert.ok(
+      html.includes("<script"),
+      `Missing interactive view for ${name}.`,
+    );
   assert.equal(profile.entries.pickups?.state.resume, pickupActions.read);
   assert.ok(client.getInstructions()?.includes(pickupActions.read));
   assert.deepEqual(
@@ -89,34 +75,6 @@ async function verify(endpoint: URL, token: string) {
   assert.deepEqual(
     tools.find((t) => t.name === pickupActions.read)?._meta?.ui,
     { visibility: ["model"] },
-  );
-  assert.deepEqual(
-    tools.map((tool) => tool.name).sort(),
-    Object.keys(profile.actions).sort(),
-  );
-  for (const entry of Object.values(profile.entries)) {
-    const ui = tools.find((tool) => tool.name === entry.launch)?._meta?.ui;
-    assert.ok(
-      ui && typeof ui === "object" && "resourceUri" in ui,
-      `Missing resource for ${entry.launch}.`,
-    );
-    const uri = ui.resourceUri;
-    assert.ok(typeof uri === "string" && uri.startsWith("ui://"));
-    const { contents } = await client.readResource({ uri });
-    assert.ok(
-      contents.some(
-        (item) =>
-          item.uri === uri &&
-          item.mimeType === "text/html;profile=mcp-app" &&
-          "text" in item &&
-          typeof item.text === "string" &&
-          item.text.includes("<script"),
-      ),
-      `Unable to load the built view for ${entry.launch}.`,
-    );
-  }
-  console.log(
-    `Verified ${tools.length} MCP tools and ${Object.keys(profile.entries).length} entries.`,
   );
   const initial = await read();
   const { taskId, revision } = initial;

@@ -2,7 +2,18 @@
 
 **Build MCP Apps in TypeScript.** Give an assistant tools to work with your product and give people controls they can use in the same conversation.
 
-[Get started](#try-it-from-source) · [Add to an existing project](mini-apps/docs/existing-projects.md) · [Build a task](mini-apps/docs/tasks.md) · [Contribute](CONTRIBUTING.md) · [MIT](LICENSE)
+[Install the CLI](mini-apps/docs/installation.md) · [Build from source](#try-it-from-source) · [Add to an existing project](mini-apps/docs/existing-projects.md) · [Build a task](mini-apps/docs/tasks.md) · [Contribute](CONTRIBUTING.md) · [MIT](LICENSE)
+
+After installing the matching [GitHub CI build](mini-apps/docs/installation.md), start a standalone product with Node 26 or 24 and pnpm 12.8.1.
+
+```sh
+wand init my-app --template minimal
+cd my-app
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm verify
+```
+
+Expect **Verified 2 MCP tools and 1 entry.** Edit the read in `src/server/app.ts`. The assistant can answer in text or open a view the person can refresh.
 
 ## One task, two ways to interact
 
@@ -41,11 +52,12 @@ For a [model or form](mini-apps/docs/interactions.md), choose how much control t
 
 [Build the CLI from this checkout](mini-apps/README.md#install-the-cli) or [install the matching CI files](mini-apps/docs/installation.md). Use the same revision for the CLI, SDK and starter.
 
-| Starting point                                                                          | First step         | Where it runs                                          |
-| --------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------ |
-| [New app](mini-apps/examples/lunch/README.md)                                           | `wand init my-app` | The Rust runtime serves the compiled app without Node. |
-| [Existing TypeScript service](mini-apps/docs/existing-projects.md#have-an-http-service) | `wand add orders`  | Your Node router serves the MCP endpoint.              |
-| [Existing MCP server](mini-apps/docs/existing-projects.md#already-have-an-mcp-server)   | `wand add orders`  | `registerWandApp` adds tools and views to your server. |
+| Starting point                                                                          | First step                            | Where it runs                                          |
+| --------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------ |
+| [New app](mini-apps/scripts/starter/minimal/README.md)                                  | `wand init my-app --template minimal` | The Rust runtime serves the compiled app without Node. |
+| [Cart and pickup example](mini-apps/examples/lunch/README.md)                           | `wand init lunch`                     | Two authenticated workflows share the same server.     |
+| [Existing TypeScript service](mini-apps/docs/existing-projects.md#have-an-http-service) | `wand add orders`                     | Your Node router serves the MCP endpoint.              |
+| [Existing MCP server](mini-apps/docs/existing-projects.md#already-have-an-mcp-server)   | `wand add orders`                     | `registerWandApp` adds tools and views to your server. |
 
 For example, `wand add orders` generates a read-only feature and a test. Your [`readOrders(actor)` function](mini-apps/docs/existing-projects.md#connect-your-product-read) returns `{ summary: "In transit" }` with optional `details`. Resolve the current account on each request. Register the app before connecting your MCP server.
 
@@ -63,8 +75,8 @@ The assistant can call `read_orders` for text or `open_orders` for a refreshable
 
 The [deployment check](mini-apps/docs/team-trial.md) covers an authenticated read and a second workflow added in app code. It checks the selected record and an untouched record after reopening.
 
-Wand targets [MCP Apps](https://apps.extensions.modelcontextprotocol.io/api/documents/overview.html). The starter includes DOM and React views. Use the Node adapter when a service needs network access or Node APIs. Read the [runtime limits](mini-apps/crates/wand/README.md) and [deployment guidance](SECURITY.md) before exposing an endpoint.
+Wand targets [MCP Apps](https://apps.extensions.modelcontextprotocol.io/api/documents/overview.html). The minimal app uses a built-in view. The lunch example includes DOM and React views. Use the Node adapter when a service needs network access or Node APIs. Read the [runtime limits](mini-apps/crates/wand/README.md) and [deployment guidance](SECURITY.md) before exposing an endpoint.
 
 - [Framework and SDK](mini-apps/README.md) · [Open profile 0.1](mini-apps/docs/mini-app-profile.md) · [Release checks](mini-apps/docs/release.md)
-- [App author guide](mini-apps/examples/lunch/AGENTS.md) · [Coding agent skill](mini-apps/.agents/skills/wand-app/SKILL.md) · [Local model tests](mini-apps/docs/agent-test.md)
+- [App author guide](mini-apps/scripts/starter/minimal/AGENTS.md) · [Coding agent skill](mini-apps/.agents/skills/wand-app/SKILL.md) · [Local model tests](mini-apps/docs/agent-test.md)
 - [React UI packages](docs/react-ui.md) use a separate workspace for controlling widgets on an existing web page.
