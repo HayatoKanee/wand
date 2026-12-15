@@ -1,6 +1,6 @@
 {
   "name": "@wand/sdk",
-  "version": "0.1.0-beta.8",
+  "version": "0.1.0-beta.9",
   "private": true,
   "type": "module",
   "bin": {
@@ -43,10 +43,18 @@
     "./summary": {
       "types": "./dist/summary.d.ts",
       "import": "./dist/summary.js"
+    },
+    "./form": {
+      "types": "./dist/form.d.ts",
+      "import": "./dist/form.js"
+    },
+    "./model": {
+      "types": "./dist/model.d.ts",
+      "import": "./dist/model.js"
     }
   },
   "scripts": {
-    "build": "node scripts/clean.mjs && tsc -p tsconfig.json && node scripts/summary-view.mjs",
+    "build": "node scripts/clean.mjs && tsc -p tsconfig.json && node scripts/build-views.mjs",
     "schema": "pnpm build && node scripts/schema.mjs",
     "test": "pnpm build && tsc -p test/tsconfig.json && node --test test/*.test.mjs"
   },
@@ -57,16 +65,18 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@types/three": "0.181.0",
     "ajv": "8.20.0",
     "rolldown": "1.2.18",
+    "three": "0.181.2",
     "vite": "8.3.7",
     "vite-plugin-singlefile": "2.3.4"
   },
   "license": "MIT",
   "peerDependencies": {
+    "rolldown": "^1.2.18",
     "vite": "^8.3.7",
-    "vite-plugin-singlefile": "^2.3.4",
-    "rolldown": "^1.2.18"
+    "vite-plugin-singlefile": "^2.3.4"
   },
   "peerDependenciesMeta": {
     "vite": {

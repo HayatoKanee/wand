@@ -90,6 +90,57 @@ fn dry_run_and_offline_generation_do_not_modify_the_product() {
 }
 
 #[test]
+fn built_in_views_generate_a_service_boundary_and_never_replace_another_view() {
+    let project = Project::new(r#"{"type":"module"}"#);
+    let root = &project.0;
+    for (name, view, factory) in [
+        ("draft", "form", "defineForm"),
+        ("lamp", "model", "defineModel"),
+    ] {
+        let args = [name, "--view", view, "--no-install"];
+        for _ in 0..2 {
+            let result = project.add(&args);
+            assert!(result.status.success(), "{result:?}");
+        }
+        let path = root.join(format!("wand/{name}.ts"));
+        let source = fs::read_to_string(&path).unwrap();
+        assert!(source.contains(factory));
+        assert!(!source.contains("{{"));
+        assert!(root.join(format!("test/wand/{name}.test.mjs")).is_file());
+        project.rejected(&[name, "--no-install"], "refusing to overwrite");
+        assert_eq!(fs::read_to_string(path).unwrap(), source);
+    }
+    assert!(!root.join("widget").exists());
+}
+
+#[test]
+fn missing_view_exports_fail_before_creating_files() {
+    let project = Project::new(r#"{"dependencies":{"@wand/sdk":"workspace:*"}}"#);
+    let existing = project.0.join("node_modules/@wand/sdk");
+    fs::create_dir_all(&existing).unwrap();
+    fs::write(
+        existing.join("package.json"),
+        r#"{"exports":{"./summary":"./summary.js"}}"#,
+    )
+    .unwrap();
+    project.rejected(&["lamp", "--view", "model"], "./model");
+    let archive = project.sdk(env!("CARGO_PKG_VERSION"));
+    project.rejected(
+        &[
+            "draft",
+            "--view",
+            "form",
+            "--sdk",
+            archive.to_str().unwrap(),
+        ],
+        "./form",
+    );
+    for entry in ["wand", "test", "vendor"] {
+        assert!(!project.0.join(entry).exists());
+    }
+}
+
+#[test]
 fn default_feature_is_esm_in_a_commonjs_package() {
     let project = Project::new(r#"{"type":"commonjs","dependencies":{"@wand/sdk":"workspace:*"}}"#);
     let result = project.add(&[]);

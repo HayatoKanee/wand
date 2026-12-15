@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { create{{pascal}}App } from "../../{{module}}";
+
+test("{{title}} keeps model bytes out of the assistant's task read", async () => {
+  const taskId = crypto.randomUUID();
+  const state = { taskId, revision: 1, summary: "One model" };
+  const app = create{{pascal}}App({
+    read: () => state,
+    load: () => assert.fail("Only the view should request geometry"),
+  });
+  const user = { id: "customer", permissions: ["{{key}}:read"] };
+  const { open_{{key}}: open, read_{{key}}: read, load_{{key}}: load } = app.actions;
+  assert.deepEqual((await open.invoke(user, {})).data, state);
+  assert.deepEqual((await read.invoke(user, { taskId })).data, state);
+  await assert.rejects(read.invoke(user, {}), /Invalid/);
+  await assert.rejects(load.invoke(user, { taskId }), /Invalid/);
+  await assert.rejects(load.invoke({ ...user, permissions: [] }, { taskId, revision: 1 }), /authorized/);
+  assert.equal(load.visibility, "app");
+  assert.equal(read.visibility, "model");
+});

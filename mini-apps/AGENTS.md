@@ -16,6 +16,7 @@ The first release uses the host's sandboxed HTML view and text tools. A future m
 
 | When changing | Start with | First check |
 | --- | --- | --- |
+| Built-in forms and 3D models | [Interaction guide](docs/interactions.md), [shared schemas](packages/wand/src/interaction-schema.ts), [server bindings](packages/wand/src/interaction.ts) and [views](packages/wand/views) | Run SDK tests and `pnpm test:e2e`. Keep the view usable under a scripts-only sandbox. Test a read, a human edit and a separate assistant resuming the result. |
 | Adding Wand to another project | [CLI](crates/wand/src/add.rs), [summary](packages/wand/src/summary.ts), [registration](packages/wand/src/mcp.ts) and [consumer tests](scripts/verify-add.mjs) | Run `cargo test --locked -p wand --test add`, SDK tests and `pnpm test:e2e`. Preserve the caller's routes, tools, instructions and per-request identity. |
 | Manifest fields, entry references or tool schemas | [Profile rules](docs/mini-app-profile.md), [schema source](packages/wand/src/profile.ts) and [app definition](packages/wand/src/app.ts) | Edit the source and fixtures, run `pnpm schema` for a schema change, then `pnpm --filter @wand/sdk test`. |
 | Rust runtime, CLI and compiled app | [Runtime guide](crates/wand/README.md), [engine](crates/wand/src/engine.rs), [TypeScript bridge](packages/wand/src/native.ts) and [bundler](packages/wand/bin/build-app.mjs) | Run `cargo test --workspace --locked` and `pnpm verify`. Inspect the compiled artifact with `target/debug/wand inspect examples/lunch/.wand/app.wand`. |

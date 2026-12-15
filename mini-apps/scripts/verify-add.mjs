@@ -171,12 +171,22 @@ export async function verifyAdd(release, binary, dir, pnpm) {
   const lock = await readFile(join(project, "pnpm-lock.yaml"));
   assert.match(add("orders"), /Keep/);
   add("returns");
+  assert.match(
+    add("design", "--view", "model"),
+    /createDesignApp\(designService\)/,
+  );
+  assert.match(add("form", "--view", "form"), /createFormApp\(formService\)/);
   assert.equal(await readFile(pkg, "utf8"), saved);
   assert.deepEqual(await readFile(join(project, "pnpm-lock.yaml")), lock);
   assert.equal(await readFile(source, "utf8"), "export const version = 1;\n");
   execFileSync(
     process.execPath,
-    ["--test", "test/wand/orders.test.mjs", "test/wand/returns.test.mjs"],
+    [
+      "--test",
+      ...["orders", "returns", "design", "form"].map(
+        (name) => `test/wand/${name}.test.mjs`,
+      ),
+    ],
     { cwd: project, stdio: "inherit" },
   );
   const entry = join(project, "src/connect.ts");
@@ -194,6 +204,8 @@ export async function verifyAdd(release, binary, dir, pnpm) {
     "--module",
     "NodeNext",
     "--allowImportingTsExtensions",
+    join(project, "src/wand/design.ts"),
+    join(project, "src/wand/form.ts"),
     entry,
   ]);
   const product = await import(pathToFileURL(entry).href);

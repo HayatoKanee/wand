@@ -38,7 +38,7 @@ enum Command {
         #[arg(long, conflicts_with = "pin_cli")]
         no_install: bool,
     },
-    /// Add a read-only feature to an existing TypeScript product or MCP server.
+    /// Add a feature and its test to an existing TypeScript product or MCP server.
     Add(add::Options),
     /// Type-check, bundle and validate the app and its views.
     Build,

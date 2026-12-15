@@ -15,7 +15,13 @@ function response(
 }
 
 /** Translate MCP Apps messages at the edge. Credentials and full state stay out of hints. */
-export function mcpViewHost(name: string, resume: string): TaskHost {
+export function mcpViewHost(
+  name: string,
+  resume: string,
+): TaskHost & {
+  canMessage(): boolean;
+  explain(taskId: string): Promise<boolean>;
+} {
   const app = new App({ name, version: "0.1.0" }, {});
   return {
     async connect(events) {
@@ -29,6 +35,24 @@ export function mcpViewHost(name: string, resume: string): TaskHost {
     },
     async call(command) {
       return response(await app.callServerTool(command));
+    },
+    canMessage() {
+      return !!app.getHostCapabilities()?.message?.text;
+    },
+    async explain(taskId) {
+      if (!app.getHostCapabilities()?.message?.text) return false;
+      // A visible user gesture requests a read, never a write. No app data
+      // or user-supplied labels become instructions in the conversation.
+      const result = await app.sendMessage({
+        role: "user",
+        content: [
+          {
+            type: "text",
+            text: `Use ${resume}({"taskId":"${taskId}"}) to explain the saved result. Do not change anything.`,
+          },
+        ],
+      });
+      return !result.isError;
     },
     async share(taskId, revision) {
       const supports = app.getHostCapabilities()?.updateModelContext;

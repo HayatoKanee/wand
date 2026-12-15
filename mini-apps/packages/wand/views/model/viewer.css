@@ -1,0 +1,129 @@
+.with-model {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+.stage {
+  min-width: 0;
+}
+.stage:has(.frame[hidden]) {
+  display: none;
+}
+.frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background: radial-gradient(
+    ellipse at center,
+    light-dark(#ecebe5, #393a38),
+    var(--soft)
+  );
+  height: clamp(250px, 60vw, 405px);
+}
+canvas {
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  display: block;
+}
+canvas:active {
+  cursor: grabbing;
+}
+.frame button,
+.hint {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  font-size: 12px;
+  padding: 6px 9px;
+}
+.frame button {
+  top: 10px;
+  bottom: auto;
+}
+.hint {
+  pointer-events: none;
+  left: 5px;
+  right: auto;
+  color: var(--muted);
+}
+.marker {
+  --line: clamp(60px, 12vw, 128px);
+  pointer-events: none;
+  position: absolute;
+  transform: translate(var(--line), -50%);
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: #242723;
+  color: white;
+  font-size: 12px;
+  max-width: 30%;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.marker::before,
+.marker::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  background: #242723;
+}
+.marker::before {
+  width: var(--line);
+  height: 1px;
+  right: 100%;
+}
+.marker::after {
+  height: 6px;
+  width: 6px;
+  right: calc(100% + var(--line) - 4px);
+  border-radius: 50%;
+  border: 1px solid white;
+  transform: translateY(-50%);
+}
+.marker.left {
+  transform: translate(calc(-100% - var(--line)), -50%);
+}
+.marker.left::before {
+  right: auto;
+  left: 100%;
+}
+.marker.left::after {
+  right: auto;
+  left: calc(100% + var(--line) - 4px);
+}
+.parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(82px, 1fr));
+  gap: 6px;
+  max-height: 180px;
+  overflow: auto;
+}
+legend {
+  padding: 0;
+  font-size: 13px;
+  font-weight: 560;
+  margin-bottom: 7px;
+}
+.parts button {
+  font-size: 13px;
+  padding: 8px;
+  overflow-wrap: anywhere;
+  text-transform: capitalize;
+}
+.with-model aside {
+  gap: 16px;
+}
+.with-model .parts:not([hidden]) + p {
+  border-top: 1px solid var(--rule);
+  padding-top: 16px;
+}
+@media (min-width: 630px) {
+  .with-model.selectable:has(.frame:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) clamp(205px, 33%, 296px);
+    column-gap: 22px;
+  }
+  .parts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

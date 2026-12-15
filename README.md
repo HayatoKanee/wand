@@ -20,10 +20,10 @@ Your service checks permissions, owns the saved state and returns the result. A 
 
 ## Install Wand
 
-Once the [beta.8 release](https://github.com/HayatoKanee/wand/releases) is available, install the native CLI on Apple silicon or Linux x64 or arm64.
+Once the [beta.9 release](https://github.com/HayatoKanee/wand/releases) is available, install the native CLI on Apple silicon or Linux x64 or arm64.
 
 ```sh
-curl -fsSL https://github.com/HayatoKanee/wand/releases/download/mini-apps-v0.1.0-beta.8/install.sh | sh
+curl -fsSL https://github.com/HayatoKanee/wand/releases/download/mini-apps-v0.1.0-beta.9/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
@@ -45,6 +45,8 @@ Look for `Verified 7 MCP tools and 2 entries.` The check starts a temporary Rust
 To try the conversation, [connect your host](mini-apps/README.md#connect-a-host). The server exposes an MCP endpoint. The interactive view opens inside the host.
 
 ## Build your app
+
+You can also [put a model or form in chat](mini-apps/docs/interactions.md). Try `wand add design --view model` for a rotatable GLB or `wand add draft --view form` for a saved draft. The SDK supplies the controls. Connect them to the same services your product uses.
 
 [Get the CLI](mini-apps/README.md#install-the-cli) from a matching build or make it from this checkout.
 

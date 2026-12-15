@@ -56,7 +56,9 @@ async function compile() {
 
 const server = await compile();
 const views = Object.create(null);
-for (const name of await buildViews())
+// Built-in views travel inside the server module. The Rust inspector still
+// resolves every view in the manifest before accepting the compiled app.
+for (const name of await buildViews({ allowEmpty: true }))
   views[name] = await readFile(resolve(".wand", name, "index.html"), "utf8");
 const destination = process.env.WAND_BUILD_OUTPUT ?? ".wand/app.wand";
 await writeFile(

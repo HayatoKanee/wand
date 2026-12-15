@@ -6,6 +6,8 @@ Use `wand add` inside the TypeScript package that owns the service or routes. Fo
 
 ## Generate one feature
 
+The default is a read-only summary. Use `wand add design --view model` for a rotatable GLB or `wand add draft --view form` for a saved draft. Both include the view and a test. [Service contracts and handoff](interactions.md)
+
 Use Node 26 or 24. [Install Wand](installation.md) once or [build from source](../README.md#install-the-cli). Keep the matching SDK archive beside the executable. For a project with a local CLI, replace `wand` with `pnpm exec wand`.
 
 Run the following commands in the existing package.
@@ -107,6 +109,6 @@ Check the result with two test accounts. Open orders for the first, change the p
 
 - `wand add` defaults to `status`. `wand add order-status --dir apps/shop` creates `order-status` files and the `read_order_status` and `open_order_status` tools.
 - `--dry-run` shows the file and dependency plan without writing files or invoking the package manager. Repeating the command keeps identical files. Edited files block generation before the first write.
-- Wand keeps an existing SDK declaration by default. To install or upgrade from a specific build, pass `--sdk /path/to/wand-sdk-0.1.0-beta.8.tgz`. Use only trusted archives. The CLI checks the package name, version and summary export.
+- Wand keeps an existing SDK declaration by default. To install or upgrade from a specific build, pass `--sdk /path/to/wand-sdk-0.1.0-beta.9.tgz`. Use only trusted archives. The CLI checks the package name, version, MCP export and requested view export.
 - For a new dependency, the CLI copies the archive to `vendor/` and invokes pnpm or npm with lifecycle scripts disabled. It checks the package manager declaration, lockfiles and enclosing workspace. An unmarked standalone package defaults to pnpm. Review the manifest and lockfile changes. Include the referenced archive in your build inputs. If installation fails, the generated files remain available for a manual install.
 - With another package manager, run `wand add orders --no-install` and install the staged SDK using your project's dependency policy. A source-built CLI without a nearby SDK can generate just the module and test this way.

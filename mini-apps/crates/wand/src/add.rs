@@ -2,7 +2,7 @@ mod dependency;
 mod files;
 
 use anyhow::{Context, Result, ensure};
-use clap::Args;
+use clap::{Args, ValueEnum};
 use serde_json::Value;
 use std::{fs, path::PathBuf};
 
@@ -11,6 +11,9 @@ pub struct Options {
     /// Feature name, for example orders or pickup-times.
     #[arg(default_value = "status")]
     name: String,
+    /// Generate a built-in view and matching service contract.
+    #[arg(long, value_enum, default_value = "summary")]
+    view: View,
     /// Existing package containing package.json.
     #[arg(long, default_value = ".")]
     dir: PathBuf,
@@ -23,6 +26,40 @@ pub struct Options {
     /// Leave dependency installation to the project.
     #[arg(long)]
     no_install: bool,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum View {
+    Summary,
+    Form,
+    Model,
+}
+
+impl View {
+    fn export(self) -> &'static str {
+        match self {
+            Self::Summary => "./summary",
+            Self::Form => "./form",
+            Self::Model => "./model",
+        }
+    }
+
+    fn templates(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Summary => (
+                include_str!("../templates/feature.ts.in"),
+                include_str!("../templates/feature.test.mjs.in"),
+            ),
+            Self::Form => (
+                include_str!("../templates/form.ts.in"),
+                include_str!("../templates/form.test.mjs.in"),
+            ),
+            Self::Model => (
+                include_str!("../templates/model.ts.in"),
+                include_str!("../templates/model.test.mjs.in"),
+            ),
+        }
+    }
 }
 
 struct Feature {
@@ -114,21 +151,34 @@ pub fn run(options: Options) -> Result<()> {
     let module = format!("{prefix}wand/{}.{ext}", feature.slug);
     let test = format!("test/wand/{}.test.mjs", feature.slug);
     let mut plan = files::Plan::new(&root);
-    plan.add(
-        &module,
-        feature.render(include_str!("../templates/feature.ts.in"), &module),
-    )?;
-    plan.add(
-        &test,
-        feature.render(include_str!("../templates/feature.test.mjs.in"), &module),
-    )?;
+    let (source, checks) = options.view.templates();
+    plan.add(&module, feature.render(source, &module))?;
+    plan.add(&test, feature.render(checks, &module))?;
     let dependency = dependency::prepare(&options, &root, &package, &mut plan)?;
     plan.apply(options.dry_run)?;
     dependency.install(&options, &root)?;
 
     let name = &feature.pascal;
     println!("\nCheck with node --test {test}");
-    println!("Use your product's read{name}(actor) to return {{ summary, details? }}.");
+    let argument = match options.view {
+        View::Summary => {
+            println!("Use your product's read{name}(actor) to return {{ summary, details? }}.");
+            format!("read{name}")
+        }
+        View::Model => {
+            println!(
+                "Supply read and load. Load a self-contained base64 GLB for the exact task revision."
+            );
+            format!("{}Service", feature.camel())
+        }
+        View::Form => {
+            println!(
+                "Edit the fields and supply read and save. Require {}:edit and store an operation receipt.",
+                feature.key
+            );
+            format!("{}Service", feature.camel())
+        }
+    };
     println!(
         "Require {}:read and check ownership in the service.",
         feature.key
@@ -136,17 +186,17 @@ pub fn run(options: Options) -> Result<()> {
     println!("\n  import {{ create{name}App }} from \"./{module}\";");
     if declared(&package, "@modelcontextprotocol/server") {
         println!("  import {{ registerWandApp }} from \"@wand/sdk/mcp\";");
-        println!("\n  registerWandApp(server, create{name}App(read{name}), resolveActor);");
+        println!("\n  registerWandApp(server, create{name}App({argument}), resolveActor);");
         println!("\nCall before server.connect(). Resolve the current actor on every request.");
     } else {
         println!("  import {{ createMcpHandlerForApp }} from \"@wand/sdk/mcp\";");
         println!(
-            "\n  const handler = createMcpHandlerForApp(create{name}App(read{name}), {{ authenticate }});"
+            "\n  const handler = createMcpHandlerForApp(create{name}App({argument}), {{ authenticate }});"
         );
         println!("\nMount the handler on your own authenticated HTTP route.");
     }
     println!(
-        "For an existing Wand app, append {}Feature(read{name}) to features.",
+        "For an existing Wand app, append {}Feature({argument}) to features.",
         feature.camel()
     );
     Ok(())

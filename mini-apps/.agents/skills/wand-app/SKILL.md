@@ -28,6 +28,8 @@ Write down the user's outcome, the resource they mean, the smallest useful text 
 
 ## Implement in app code
 
+Use a built-in view when it fits. In an existing package, `wand add design --view model` generates a read-only model and `wand add draft --view form` generates a draft. In an existing app use `defineModel` from `@wand/sdk/model` or `defineForm` from `@wand/sdk/form`. No widget directory is needed. Return `{ taskId, revision, summary }` plus the declared values from your service. Authorize the separate base64 GLB read for the exact revision. Only expose form submission to the assistant with `visibility: "both"` when the product allows it. Explain when to open once and wait for the person, then read the saved task before an edit.
+
 1. Add a small service boundary with the operations the task needs. Persist by account and task. Save a receipt keyed by operation ID and input for each write. Reuse that ID after a lost response.
 2. For a choice, follow `src/pickup/task.ts` and `src/pickup/feature.ts`. Otherwise use `defineAction` with strict input, structured output, and a concise text summary. Register the feature once in `src/server/app.ts`.
 3. Add a view only where it helps. Load it with `runtime.readView("name")` from `widget/name/index.html`. Keep service code and credentials out of views. The Rust runner supplies SQLite and UUIDs. Keep Node imports out of the portable entry.

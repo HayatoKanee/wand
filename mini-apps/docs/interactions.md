@@ -1,0 +1,127 @@
+# Put a model or a form in chat
+
+A person can rotate a lamp, point to its base and say “Make this half as thick.” The assistant needs the selected part and its current thickness. The person needs a way to see and choose that part. Both use the same saved design.
+
+## Start in an existing TypeScript package
+
+Choose one of these commands. Each generates a feature, an app factory and a test. No widget directory is required.
+
+| The person wants to | Run                            | Connect to the product       |
+| ------------------- | ------------------------------ | ---------------------------- |
+| Check a status      | `wand add orders`              | An authorized summary reader |
+| Rotate a model      | `wand add design --view model` | `read` and `load`            |
+| Edit a draft        | `wand add draft --view form`   | `read` and `save`            |
+
+For example, run `node --test test/wand/design.test.mjs`. This checks the generated contract with a synthetic service. Supply your own service in the application. In a package with `src/` and NodeNext output, register it before your [TypeScript MCP server](existing-projects.md#already-have-an-mcp-server) connects.
+
+```ts
+import { registerWandApp } from "@wand/sdk/mcp";
+import { createDesignApp } from "./wand/design.js";
+
+const app = createDesignApp(designService);
+registerWandApp(server, app, resolveActor);
+```
+
+Keep your existing initialization instructions and include `app.instructions` when constructing the server. A Node HTTP route can use [`createMcpHandlerForApp`](existing-projects.md#have-an-http-service). A native engine with its own stdio server can sit behind a TypeScript adapter that calls its existing API. `registerWandApp` accepts the TypeScript SDK's `McpServer`. It cannot patch an independent Rust process. Wand's portable Rust runner can serve the built-ins from saved data, but its embedded JavaScript cannot launch a process or fetch an external model.
+
+## Add a view to an existing Wand app
+
+Add the returned feature to `defineApp({ ...identity, features: [design] })`. These examples assume the service exports functions that can be called without a `this` binding.
+
+```ts
+import { defineModel } from "@wand/sdk/model";
+
+const design = defineModel({
+  name: "design",
+  title: "Table lamp",
+  permission: "design:read",
+  read: designs.inspect,
+  load: designs.glb,
+});
+```
+
+- `inspect(actor, { taskId? })` returns exactly `{ taskId, revision, summary }`. Resolve the current design when the ID is absent. Return a UUID v4 and a nonnegative integer revision. An explicit ID must resume that task.
+- `glb(actor, { taskId, revision })` returns standard base64 of a binary glTF 2.0 file. Check ownership and revision again. The model travels through a separate view tool. The application can answer a question about the design without loading geometry.
+- Use static, self-contained triangle meshes. The built-in accepts up to 4 MiB **after** base64 encoding, 512 nodes and 512 meshes. Use unique names on mesh nodes for selectable parts. External assets, textures, animations, skins, sparse or compressed data and required extensions need a custom viewer. Export only geometry the person may access.
+- The host supplies a sandbox. The canvas needs WebGL 2. With WebGL unavailable, a valid model can still offer its named parts as buttons. A host without views can read the text summary.
+
+## Let the person point, then let either participant edit
+
+Replace the read-only declaration with the following feature. `select` enables picking. The optional `form` uses the same field definitions as a standalone form.
+
+```ts
+const design = defineModel({
+  name: "design",
+  title: "Table lamp",
+  description: "Show the lamp when someone wants to inspect it or pick a part.",
+  permission: "design:read",
+  read: designs.read,
+  load: designs.glb,
+  select: { permission: "design:edit", run: designs.select },
+  form: {
+    fields: {
+      thicknessMm: {
+        type: "number",
+        label: "Base thickness (mm)",
+        min: 6,
+        max: 18,
+        integer: true,
+      },
+    },
+    submit: {
+      permission: "design:edit",
+      description: "Resize the selected base and preserve the other parts.",
+      visibility: "both",
+      run: designs.resize,
+    },
+  },
+});
+```
+
+All three state callbacks return the current snapshot. With selection, include `selectedPart: string | null`. With the form, include `values: { thicknessMm: number } | null`. Use `null` to hide the form for an uneditable part. `select` receives `{ taskId, revision, operationId, part }`. `resize` also receives `values`. A selection-only model omits `form` and `values`.
+
+## Tell the assistant when to use the view
+
+Use `description` for an individual tool and `defineApp({ instructions, ... })` for the order of operations. A short instruction for the lamp is enough to test the handoff.
+
+> Open the design once when the person wants to inspect it. Explain how to rotate and select, then wait. For questions or before an edit, read this task again. If no editable part is selected, ask the person to select the base. Only resize on request. Report the saved thickness.
+
+| Moment                               | Generated tool                      | Who can discover it in a supporting host                         |
+| ------------------------------------ | ----------------------------------- | ---------------------------------------------------------------- |
+| “Let me see the lamp.”               | `open_design({ taskId? })`          | Assistant and view                                               |
+| Load the matching model              | `load_design({ taskId, revision })` | View                                                             |
+| Rotate or type                       | No tool                             | Local to the view                                                |
+| Pick the base                        | `select_design`                     | View                                                             |
+| “Which part did I select?”           | `read_design({ taskId })`           | Assistant                                                        |
+| “Halve its thickness.” or press Save | `save_design`                       | View by default. Set `visibility: "both"` for the assistant too. |
+
+The [MCP Apps host](https://apps.extensions.modelcontextprotocol.io/api/documents/overview.html) decides which UI to render and which tools the assistant sees. The view can pass the read tool name, task ID and revision through `updateModelContext` for the next turn. If the host accepts text messages, an explicit **Explain my saved choices** click requests a read in chat. The button sends no form values. With neither capability, open **Task reference** and use that ID in chat. If the host does not forward a later result to the view, choose **Refresh**.
+
+## Use a standalone form
+
+```ts
+import { defineForm } from "@wand/sdk/form";
+
+const draft = defineForm({
+  name: "draft",
+  title: "Lamp settings",
+  permission: "draft:read",
+  fields: {
+    name: { type: "text", label: "Name", maxLength: 80 },
+    height: { type: "number", label: "Height (mm)", min: 10, max: 200 },
+    finish: { type: "select", label: "Finish", options: ["matte", "satin"] },
+    lit: { type: "checkbox", label: "Light on" },
+  },
+  read: drafts.read,
+  submit: { permission: "draft:edit", run: drafts.save },
+});
+```
+
+Return `{ taskId, revision, summary, values }`. Include every field. `save` receives `{ taskId, revision, operationId, values }`. One definition drives the controls, inferred TypeScript types, JSON Schema and runtime validation. Both the view and assistant can read the saved values. Keep secrets and fields that must remain private out of this contract.
+
+## Check the handoff
+
+1. Authenticate every request. Check the actor's access to the requested task and model. Restrict edits to the service's current selection, validate new values and reject stale revisions. Visibility guides discovery. It cannot establish consent.
+2. Save the change and a receipt atomically. Bind an operation ID to the actor, task and exact input. Return the original result on an identical retry. Reject a reused ID with different input. Keep consequential actions blocked with `approval: "required"` until your service can verify approval.
+3. Test a second account, a stale edit, a lost response and an untouched resource. Reopen the task and check the saved result through a separate client. For the lamp, measure the exported geometry and compare every other part.
+4. In this checkout, [the test app](../tests/fixtures/interactions.ts) and [browser tests](../tests/interactions.spec.ts) exercise both built-ins through `pnpm test:e2e`. Test the actual AI host separately. A passing local bridge test covers the protocol and view behavior.

@@ -1,7 +1,7 @@
-import { createTaskSession, type RenderableTask } from "./task-session.js";
+import { createViewSession, type RenderableTask } from "./task-session.js";
 import type { SelectControl } from "./task-definition.js";
 
-type Session = ReturnType<typeof createTaskSession>;
+type Session = ReturnType<typeof createViewSession>;
 type Snapshot = NonNullable<ReturnType<Session["accept"]>>;
 type Command = ReturnType<Session["choose"]>;
 export type TaskResponse = { value: unknown } | { error: string };
@@ -63,7 +63,7 @@ export function connectTask(
     }
     try {
       // Some hosts deliver a launch result without a preceding input event.
-      session ??= createTaskSession(task);
+      session ??= createViewSession(task);
       const next = session.accept(result.value);
       if (!next) return;
       snapshot = next;
@@ -120,7 +120,7 @@ export function connectTask(
         input(args) {
           if (phase === "stopped" || phase === "disposed" || session) return;
           try {
-            session = createTaskSession(task, args);
+            session = createViewSession(task, args);
             update();
           } catch {
             error = "The host supplied invalid task arguments.";
@@ -145,6 +145,11 @@ export function connectTask(
   update();
   void start();
   return {
+    submit: (source: Snapshot, name: string, input: object) =>
+      invoke((current) => {
+        if (snapshot !== source) throw new Error("The task has changed.");
+        return current.submit(name, input);
+      }),
     choose: (control: SelectControl, value: string) =>
       invoke((current) => current.choose(control, value)),
     refresh: () =>

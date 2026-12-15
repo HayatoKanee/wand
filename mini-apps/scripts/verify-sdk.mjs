@@ -31,6 +31,7 @@ export async function verifySdk(release, consumer, pnpm) {
     "react",
     "react-dom",
     "next",
+    "three",
     "vite",
     "vite-plugin-singlefile",
   ]) {
@@ -54,6 +55,6 @@ export async function verifySdk(release, consumer, pnpm) {
   ]);
   execFileSync(process.execPath, [entry], { cwd: consumer, stdio: "inherit" });
   console.log(
-    "The SDK passed in a clean TypeScript project without React, Next.js or Vite.",
+    "The SDK passed in a clean TypeScript project without React, Next.js, Three.js or Vite.",
   );
 }

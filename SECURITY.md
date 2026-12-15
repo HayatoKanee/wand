@@ -1,6 +1,6 @@
 # Wand security
 
-The MCP App release candidate pairs Wand CLI and SDK 0.1.0-beta.8 with open profile 0.1. Node 26 and 24 are supported for building and testing. The compiled server runs in Rust. The optional Node compatibility fixture uses Next.js 16 and React 19.
+The MCP App release candidate pairs Wand CLI and SDK 0.1.0-beta.9 with open profile 0.1. Node 26 and 24 are supported for building and testing. The compiled server runs in Rust. The optional Node compatibility fixture uses Next.js 16 and React 19.
 
 ## Report a problem
 

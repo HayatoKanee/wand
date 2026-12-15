@@ -18,6 +18,8 @@ A host can pass the task reference to the assistant for the next turn. A person 
 
 ## Showing work from a headless tool
 
+[`defineModel` and `defineForm`](interactions.md) package the common controls. The app supplies the geometry, field rules and authenticated callbacks. The host supplies the conversation. A view can request an explanation after an explicit click when the host supports chat messages.
+
 A [3D engine such as Sculta](https://github.com/wrong-nebula/sculta) can render an image or export a GLB. A still image may be enough to answer “What did you make?” If the next step is “Make this part thinner,” give the person a way to point at the model.
 
 1. Open a task with a small result the assistant can read. The view requests the geometry for that revision and lets the person rotate it locally.

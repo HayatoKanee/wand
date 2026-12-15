@@ -27,10 +27,10 @@ target/debug/wand inspect examples/lunch/.wand/app.wand
 
 The installer supports Apple silicon and Linux x64 or arm64. The native executable serves compiled apps without Node. To author an app, use Node 26 or 24 and pnpm 12.8.1.
 
-**Native install** · Once the [beta.8 prerelease](https://github.com/HayatoKanee/wand/releases) is available, run
+**Native install** · Once the [beta.9 prerelease](https://github.com/HayatoKanee/wand/releases) is available, run
 
 ```sh
-curl -fsSL https://github.com/HayatoKanee/wand/releases/download/mini-apps-v0.1.0-beta.8/install.sh | sh
+curl -fsSL https://github.com/HayatoKanee/wand/releases/download/mini-apps-v0.1.0-beta.9/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 wand --version
 ```
@@ -99,6 +99,8 @@ For an app created with `wand init`, follow the [standalone instructions](exampl
 
 ## What an app author writes
 
+For a built-in view, run `wand add design --view model` or `wand add draft --view form`. Connect the generated functions to your product. A person can rotate a model, select a part and ask the assistant to edit that part. Forms and models need no custom widget code. [Put a model or form in chat](docs/interactions.md)
+
 ```ts
 // src/server/app.ts
 import { defineApp } from "@wand/sdk";
@@ -133,9 +135,11 @@ The native runtime embeds QuickJS and exposes SQLite, UUIDs and bundled views. U
 
 ## Upgrading
 
+From beta.8, update the CLI, SDK archive and lockfile together to use the new `--view` options. Existing `wand add` commands still generate summaries. The new views use profile 0.1 and add no database migrations.
+
 From beta.7, use the new installer or keep the matching SDK and starter beside the executable. `wand init` now ignores archives in the current directory. Pass `--starter FILE` to select a different trusted archive. Existing projects can keep the native CLI on `PATH`. Profile 0.1 and saved data are unchanged.
 
-From beta.6, extract the entire CLI archive and run `wand add orders --sdk /path/to/wand-sdk-0.1.0-beta.8.tgz` to upgrade an existing package and add a feature. You can also update the SDK alone. Existing app definitions and HTTP handlers keep their signatures. Profile 0.1 and stored data are unchanged.
+From beta.6, extract the entire CLI archive and run `wand add orders --sdk /path/to/wand-sdk-0.1.0-beta.9.tgz` to upgrade an existing package and add a feature. You can also update the SDK alone. Existing app definitions and HTTP handlers keep their signatures. Profile 0.1 and stored data are unchanged.
 
 From beta.5, update the SDK archive and lockfile. Existing Node apps can keep the HTTP adapter. For the native starter, switch to a default app factory and follow the [identity and database migration](examples/lunch/README.md#upgrade-from-beta5). Rebuild both views and server. Profile 0.1 is unchanged. The lunch app adds dedicated `read_cart` and `read_pickups` tools.
 

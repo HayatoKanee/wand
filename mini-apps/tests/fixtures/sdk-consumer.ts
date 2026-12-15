@@ -2,6 +2,8 @@
 import { defineAction, defineApp, validateProfile } from "@wand/sdk";
 import { createBearerAuthenticator } from "@wand/sdk/bearer";
 import { mountTask } from "@wand/sdk/dom";
+import { defineForm } from "@wand/sdk/form";
+import { defineModel } from "@wand/sdk/model";
 import { createMcpHandlerForApp } from "@wand/sdk/mcp";
 import type { Runtime } from "@wand/sdk/runtime";
 import { taskFields } from "@wand/sdk/task";
@@ -11,6 +13,27 @@ import { z } from "zod";
 const assets: Pick<Runtime, "readView"> = {
   readView: async () => "<main></main>",
 };
+const snapshot = { taskId: crypto.randomUUID(), revision: 0, summary: "Lamp" };
+const model = defineModel({
+  name: "design",
+  title: "Design",
+  permission: "record:read",
+  read: () => snapshot,
+  load: () => {
+    throw new Error("Loading requires the view.");
+  },
+});
+const form = defineForm({
+  name: "draft",
+  title: "Draft",
+  permission: "record:read",
+  fields: { label: { type: "text", label: "Name" } },
+  read: () => ({ ...snapshot, values: { label: "Lamp" } }),
+  submit: {
+    permission: "record:edit",
+    run: (_actor, { values }) => ({ ...snapshot, values }),
+  },
+});
 const read = defineAction({
   description: "Read the current revision.",
   effect: "read",
@@ -25,6 +48,8 @@ const app = defineApp({
   title: "Records",
   version: "1.0.0",
   features: [
+    model,
+    form,
     {
       actions: { read },
       views: {
@@ -43,6 +68,13 @@ const app = defineApp({
   ],
 });
 const profile = validateProfile(app.profile);
+if (
+  !profile.actions.save_draft ||
+  !profile.actions.load_design ||
+  !(await form.views.draft.readHtml()).includes("<main") ||
+  !(await model.views.design.readHtml()).includes("<main")
+)
+  throw new Error("The built-in views must work from the installed SDK alone.");
 if (schema.type !== "object" || profile.entries.record?.state.resume !== "read")
   throw new Error("The installed manifest contract is incomplete.");
 const actor = { id: "consumer", permissions: ["record:read"] };

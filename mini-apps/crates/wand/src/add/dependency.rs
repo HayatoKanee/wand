@@ -77,7 +77,7 @@ fn manager(package: &Value, root: &Path) -> Result<&'static str> {
 
 // Check the identity of the local artifact without unpacking it into the product.
 // Trust comes from the verified release or from the operator-supplied path.
-fn archive(path: &Path) -> Result<Vec<u8>> {
+fn archive(path: &Path, export: &str) -> Result<Vec<u8>> {
     ensure!(
         path.is_file(),
         "cannot open {} as an SDK archive",
@@ -100,9 +100,9 @@ fn archive(path: &Path) -> Result<Vec<u8>> {
             ensure!(
                 sdk["name"] == "@wand/sdk"
                     && sdk["version"] == VERSION
-                    && !sdk["exports"]["./summary"].is_null()
+                    && !sdk["exports"][export].is_null()
                     && !sdk["exports"]["./mcp"].is_null(),
-                "supply the matching @wand/sdk {VERSION} archive"
+                "supply the matching @wand/sdk {VERSION} archive with {export}"
             );
             found = true;
         }
@@ -131,14 +131,15 @@ pub(super) fn prepare(
     package: &Value,
     plan: &mut Plan<'_>,
 ) -> Result<Dependency> {
+    let export = options.view.export();
     if declared(package, "@wand/sdk") && options.sdk.is_none() {
         if let Some(sdk) = installed_sdk(root)? {
-            if options.no_install && sdk["exports"]["./summary"].is_null() {
+            if options.no_install && sdk["exports"][export].is_null() {
                 return Ok(Dependency::Manual { staged: false });
             }
             ensure!(
-                !sdk["exports"]["./summary"].is_null(),
-                "the installed SDK predates wand add. Use --sdk <path-to-{ARCHIVE}> to upgrade"
+                !sdk["exports"][export].is_null(),
+                "the installed SDK lacks {export}. Use --sdk <path-to-{ARCHIVE}> to upgrade"
             );
         }
         return Ok(Dependency::Existing);
@@ -153,10 +154,10 @@ pub(super) fn prepare(
         }
         bail!("missing {ARCHIVE} beside wand. Pass --sdk <archive> or use --no-install");
     }
-    plan.add(VENDOR, archive(&path)?)?;
+    plan.add(VENDOR, archive(&path, export)?)?;
     if package["dependencies"]["@wand/sdk"] == format!("file:{VENDOR}")
         && installed_sdk(root)?
-            .is_some_and(|sdk| sdk["version"] == VERSION && !sdk["exports"]["./summary"].is_null())
+            .is_some_and(|sdk| sdk["version"] == VERSION && !sdk["exports"][export].is_null())
     {
         return Ok(Dependency::Existing);
     }

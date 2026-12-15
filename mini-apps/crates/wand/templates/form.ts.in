@@ -1,0 +1,33 @@
+import { defineApp } from "@wand/sdk";
+import { defineForm, type FormService } from "@wand/sdk/form";
+
+// Replace these fields and the synthetic values in the generated test together.
+const fields = {
+  name: { type: "text", label: "Name", maxLength: 80 },
+} as const;
+export type Service = FormService<typeof fields>;
+
+export function {{camel}}Feature(service: Service) {
+  return defineForm({
+    name: "{{key}}",
+    title: "{{title}}",
+    permission: "{{key}}:read",
+    fields,
+    read: (actor, input) => service.read(actor, input),
+    submit: {
+      permission: "{{key}}:edit",
+      run: (actor, input) => service.save(actor, input),
+    },
+  });
+}
+
+export function create{{pascal}}App(service: Service) {
+  return defineApp({
+    id: "app.{{slug}}",
+    title: "{{title}}",
+    version: "1.0.0",
+    instructions:
+      "Call open_{{key}} once to let the person edit the draft. Use read_{{key}} to answer questions about saved values. Ask if the task is unclear.",
+    features: [{{camel}}Feature(service)],
+  });
+}

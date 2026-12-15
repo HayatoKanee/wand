@@ -1,5 +1,5 @@
 {
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": { "module": "NodeNext", "noEmit": true },
-  "include": ["app-types.ts", "../summary/main.ts"]
+  "include": ["app-types.ts", "../summary/main.ts", "../views/**/*.ts"]
 }
