@@ -1,6 +1,6 @@
-# Wand — AI-Controlled UI Framework
+# React UI design notes
 
-> AI doesn't just chat. It controls your frontend.
+This historical proposal describes the web UI packages. For working code, see the [React UI guide](docs/react-ui.md). The [MCP App framework](mini-apps/README.md) has its own [design notes](mini-apps/docs/framework-design.md).
 
 ## Vision
 
@@ -159,129 +159,7 @@ interface WandScene {
 
 ## Developer API
 
-### Installation
-
-```bash
-npm install @wand/react
-```
-
-### Setup
-
-```tsx
-// app/layout.tsx
-import { WandProvider } from "@wand/react"
-
-export default function Layout({ children }) {
-  return (
-    <WandProvider
-      provider="anthropic"       // or "openai", "minimax", custom
-      apiKey={process.env.AI_KEY}
-      systemPrompt="You are a BaZi analysis assistant..."
-    >
-      {children}
-    </WandProvider>
-  )
-}
-```
-
-### Make Components Controllable
-
-```tsx
-// components/bazi-chart.tsx
-import { useWand } from "@wand/react"
-
-function BaziChart({ pillars }) {
-  const [highlights, setHighlights] = useState({})
-  const [dimmed, setDimmed] = useState([])
-  const [connections, setConnections] = useState([])
-
-  useWand("bazi-chart", {
-    highlight: (positions, color) =>
-      setHighlights(h => {
-        const next = { ...h }
-        positions.forEach(p => next[p] = color)
-        return next
-      }),
-    dim: (positions) => setDimmed(positions),
-    connect: (from, to, label, color) =>
-      setConnections(c => [...c, { from, to, label, color }]),
-    reset: () => {
-      setHighlights({})
-      setDimmed([])
-      setConnections([])
-    },
-  })
-
-  return (
-    <div>
-      {pillars.map(p => (
-        <PillarColumn
-          key={p.name}
-          pillar={p}
-          highlight={highlights[p.position]}
-          dimmed={dimmed.includes(p.position)}
-        />
-      ))}
-      <ConnectionOverlay connections={connections} />
-    </div>
-  )
-}
-```
-
-### Register Spawnable Widgets
-
-```tsx
-// widgets/index.ts
-import { registerWidget } from "@wand/react"
-
-registerWidget("dayun-chart", {
-  description: "大运走势图，显示十年运势周期",
-  schema: z.object({
-    years: z.array(z.object({
-      year: z.number(),
-      score: z.number(),
-      ganZhi: z.string(),
-    })),
-    currentAge: z.number(),
-  }),
-  component: DayunCard,
-})
-
-registerWidget("spouse-card", {
-  description: "配偶性格分析，显示日支藏干推导的配偶特征",
-  schema: z.object({
-    personality: z.string(),
-    appearance: z.string(),
-    compatibility: z.number(),
-  }),
-  component: SpouseCard,
-})
-```
-
-### Render the Feed
-
-```tsx
-// page.tsx
-import { WandFeed } from "@wand/react"
-
-// Option A: Feed IS the page
-export default function Page() {
-  return <WandFeed placeholder="Ask me anything..." />
-}
-
-// Option B: Mix with your own layout
-export default function Page() {
-  return (
-    <div className="flex flex-col h-screen">
-      <Header />
-      <BaziChart pillars={data.pillars} />  {/* controllable via useWand */}
-      <WandFeed className="flex-1" />        {/* AI responses here */}
-    </div>
-  )
-}
-```
-
----
+See the [current setup and component example](docs/react-ui.md#connect-a-page) for the adapter interface, package names and local workspace dependencies.
 
 ## Built-in Primitives (③ Create)
 

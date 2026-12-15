@@ -1,96 +1,51 @@
 # Contributing to Wand
 
-Thanks for your interest in contributing to Wand! This guide will help you get set up and familiar with the project.
+Small fixes, documentation corrections and regression tests can go straight to a pull request. You can also [report a reproducible problem](https://github.com/HayatoKanee/wand/issues/new/choose). Use synthetic data and [report vulnerabilities privately](SECURITY.md). The [code of conduct](CODE_OF_CONDUCT.md) applies throughout the project.
 
-For the AI mini-app framework, use Node 24 and work in `mini-apps/`. Product teams can try an authenticated workflow, implementers can check the open profile in Rust, and host developers can report interoperability results. [Join the mini-app project](mini-apps/README.md#join-the-project)
+## Choose a workspace
 
-## Prerequisites
+Fork the repository, clone your fork and create a branch from `main`. Each workspace has its own lockfile. Run checks in the directory that owns your change.
 
-- **Node.js** 20+
-- **pnpm** 10+
+### MCP App framework
 
-## Setup
+Use Node 24 and pnpm 12.8.1. From the repository root, run
 
-```bash
-# Clone the repo
-git clone https://github.com/HayatoKanee/wand.git
-cd wand
+```sh
+cd mini-apps
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm --filter @wand/sdk test
+```
 
-# Install dependencies
-pnpm install
+For a first change, compare [a valid pickup](mini-apps/packages/wand/fixtures/valid.json) with [a pickup that writes on resume](mini-apps/packages/wand/fixtures/invalid-write-resume.json). Only the action's effect differs. Both pass JSON Schema, but resuming a task must only read it.
 
-# Build all packages
+| If you change | Check |
+| --- | --- |
+| A profile rule | Add a [fixture](mini-apps/packages/wand/fixtures), its [expected result](mini-apps/packages/wand/test/profile.test.mjs) and the [rule](mini-apps/docs/mini-app-profile.md). Run `pnpm schema` if the schema changes. |
+| An SDK or app behavior | Add a regression test. Run `pnpm lint`, `pnpm typecheck` and `pnpm test` in `mini-apps/`. |
+| A view, tool or package boundary | Install Chromium with `pnpm exec playwright install chromium`, then run `pnpm test:e2e`. |
+| A guide | Follow the edited steps from the stated directory. Check the links and the result a reader should see. |
+
+See the [framework guide](mini-apps/AGENTS.md) for the test closest to your change and [verification instructions](mini-apps/README.md#verify-changes) for the wider suite.
+
+### React UI workspace
+
+Use Node 20 and pnpm 10.28.2 at the repository root for [React UI packages](docs/react-ui.md) and their examples.
+
+```sh
+pnpm install --frozen-lockfile
 pnpm build
-
-# Run tests
-pnpm test
-```
-
-## Project Structure
-
-```
-packages/
-  core/                 # Domain types, ports, orchestration engine
-  react/                # React hooks (useWand), components (WandProvider, WandFeed), primitives
-  adapter-anthropic/    # Anthropic Claude adapter
-  adapter-openai/       # OpenAI adapter
-  devtools/             # Inspector, logger, scene replay
-examples/               # Example applications
-```
-
-## Development
-
-```bash
-# Run all packages in dev/watch mode
-pnpm dev
-
-# Type-check all packages
 pnpm typecheck
-
-# Run tests in watch mode
 pnpm test
 ```
 
-The monorepo uses [Turborepo](https://turbo.build/) for task orchestration and [Changesets](https://github.com/changesets/changesets) for versioning.
+These commands run the root workspace through Turborepo. Tests run once. Keep the core package independent of React, retain strict TypeScript types and export public interfaces through the package entry point.
 
-## Making Changes
+## Open a pull request
 
-1. **Fork** the repository and create a branch from `main`
-2. Make your changes
-3. Add or update **tests** for your changes
-4. Run `pnpm build && pnpm test && pnpm typecheck` to verify everything passes
-5. Open a **pull request** against `main`
+Target `main` and keep the change focused on one outcome. A prior issue or discussion is optional. Use a draft if you want feedback on an API or a migration. Follow [Conventional Commits](https://www.conventionalcommits.org/) for commit messages.
 
-## Code Style
+- Describe what a user or app developer can now do. For a public API change, include the smallest working call and how existing apps are affected.
+- List the revision, commands, host or runtime you tested and anything you could not verify. For a handoff, show which record changed, which stayed untouched and what a retry returned.
+- Keep credentials, customer data and private URLs out of reports. First-time fork contributions may wait for a maintainer to start CI.
 
-- **TypeScript strict mode** — no `any` types
-- Exports via **barrel files** (`index.ts`)
-- Use **interfaces** for public API shapes
-- Keep the core package **framework-agnostic** (no React imports)
-
-## Commit Messages
-
-Use [Conventional Commits](https://www.conventionalcommits.org/) style:
-
-```
-feat(react): add useWand hook
-fix(core): handle empty scene gracefully
-docs: update README quick start
-chore: bump dependencies
-```
-
-## Pull Requests
-
-- Keep PRs focused — one feature or fix per PR
-- Include a clear description of what changed and why
-- Link related issues if applicable
-
-## Join the community
-
-Read the [code of conduct](CODE_OF_CONDUCT.md). Ask setup questions in [Q&A](https://github.com/HayatoKanee/wand/discussions/categories/q-a). Use [Discussions](https://github.com/HayatoKanee/wand/discussions) to compare designs before writing code. For example, [what happens to a draft when an assistant saves first?](https://github.com/HayatoKanee/wand/discussions/5)
-
-Use an issue for a reproducible bug. For handoffs, include the Wand version, host, two synthetic records and what the service saved after reopening. Please keep private data out of public reports and [report vulnerabilities privately](SECURITY.md).
-
-## License
-
-By contributing, you agree that your contributions will be licensed under the [MIT License](LICENSE).
+A maintainer other than the author reviews the final revision. Merging and publishing are separate decisions. By contributing, you agree to license your work under the [MIT License](LICENSE).

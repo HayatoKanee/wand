@@ -4,13 +4,11 @@ Wand is a framework for building **MCP Apps that people and AI assistants use to
 
 The TypeScript SDK connects your existing services to typed actions and groups them under named entry points. The first integration uses a Next.js backend, React views, and an MCP Apps host. Each entry in profile 0.1 has a view and a text fallback. [Framework direction](AGENTS.md#capabilities-and-workflows)
 
-We welcome product developers, host implementers and coding-agent users. Start with one of the contributions below or read how Expo Exact, Next.js and MCP Apps inform the design. [Framework design references](docs/framework-design.md)
+[Contribute a change](../CONTRIBUTING.md) · [Framework design](docs/framework-design.md) · [Private security reports](SECURITY.md)
 
-## Install the standalone beta
+## Run from source
 
-The GitHub prerelease distributes the SDK tarball, a starter containing that exact tarball, and `SHA256SUMS`. Download the two archives and the checksum file from the same release. Run `sha256sum --check SHA256SUMS` (or `shasum -a 256 -c SHA256SUMS` on macOS), extract the starter, and follow its README. The starter includes both authenticated workflows, a lockfile, and a deployment container. [Mini-app prereleases](https://github.com/HayatoKanee/wand/releases) · [Starter instructions](examples/lunch/README.md)
-
-This beta targets Node 24, pnpm 12.8.1, Next.js 16.4.6 and React 19.3.1. Verification exercises the MCP Apps protocol with a browser test host and a text-only MCP client. The app backend can replace the example authentication and storage with its product services. [Private security reports](SECURITY.md)
+Use Node 24 and pnpm 12.8.1 in `mini-apps/`. The examples below run from this checkout. To build a standalone starter locally, run `pnpm beta:pack` after installing dependencies. The output directory `.wand/release/` contains the SDK, starter and checksums. Extract the starter and follow the [starter guide](examples/lunch/README.md).
 
 ## Run the product apps
 
@@ -69,8 +67,4 @@ The browser suite packs the SDK and installs its tarball into clean copies of th
 
 ## Join the project
 
-- **Build a mini app.** Pick one reversible action from your product. Connect it to an entry in the starter, try it through the view and the assistant, and share your first point of friction, host version and the test result. A small public example or a description using fabricated data is enough. [Starter](examples/lunch/README.md)
-- **Try the open profile in Rust.** Run the three published fixtures with an independent validator. Include which ones pass JSON Schema and which ones pass the reference checks. This can be done without knowing React or changing the SDK. [Fixture expectations](docs/mini-app-profile.md)
-- **Try another host.** Connect the starter's MCP endpoint, open the pickup view, select Rice lunch, reschedule it, and reopen both reservations. File the host and version, expected result, actual result and the smallest reproducible example. [Report an issue](https://github.com/HayatoKanee/wand/issues/new)
-
-To contribute code from a repository checkout, run the mini-app commands in this directory. Open a focused PR with a regression test and the commands you ran. Keep production data and access tokens private. [Private security reports](SECURITY.md)
+Run the [profile fixtures](docs/mini-app-profile.md) in another validator, fix a guide or add a regression test. When reporting a host issue, name the revision and host, then show which reservation changed and which kept its original time. Follow the [contribution guide](../CONTRIBUTING.md) to submit a focused change.

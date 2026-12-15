@@ -12,7 +12,7 @@ body:
     attributes:
       label: Wand version and host
       description: Give the CLI or SDK version or commit and your host and version if known.
-      placeholder: Wand beta.10, local MCP Apps bridge, Chromium
+      placeholder: Wand commit or SDK version, host name and version
     validations:
       required: true
   - type: textarea
