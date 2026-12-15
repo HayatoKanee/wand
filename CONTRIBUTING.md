@@ -87,7 +87,7 @@ chore: bump dependencies
 
 ## Join the community
 
-Read the [code of conduct](CODE_OF_CONDUCT.md). Ask setup questions in [Q&A](https://github.com/HayatoKanee/wand/discussions/categories/q-a). If you have an existing product, [try two authenticated workflows](https://github.com/HayatoKanee/wand/discussions/5) and share the first step that got in your way. A short report is useful even if you never open a PR.
+Read the [code of conduct](CODE_OF_CONDUCT.md). Ask setup questions in [Q&A](https://github.com/HayatoKanee/wand/discussions/categories/q-a). Use [Discussions](https://github.com/HayatoKanee/wand/discussions) to compare designs before writing code. For example, [what happens to a draft when an assistant saves first?](https://github.com/HayatoKanee/wand/discussions/5)
 
 Use an issue for a reproducible bug. For handoffs, include the Wand version, host, two synthetic records and what the service saved after reopening. Please keep private data out of public reports and [report vulnerabilities privately](SECURITY.md).
 

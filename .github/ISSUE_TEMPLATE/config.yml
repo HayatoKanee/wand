@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Try two workflows with Wand
-    url: https://github.com/HayatoKanee/wand/discussions/5
-    about: Share your host, the first workflow and what a person hands back to the assistant.
+  - name: Discuss a design choice
+    url: https://github.com/HayatoKanee/wand/discussions
+    about: Compare design tradeoffs with a concrete example before proposing a change.
   - name: Ask a question
     url: https://github.com/HayatoKanee/wand/discussions/categories/q-a
     about: Get help choosing a view, registering an app or resuming a saved task.
