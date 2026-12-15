@@ -1,11 +1,16 @@
 name: Mini apps beta
 on:
+  # Every PR must get a result, including docs-only changes.
   pull_request:
-    paths: [mini-apps/**, .github/workflows/mini-apps.yml]
   push:
     branches: [main]
     paths: [mini-apps/**, .github/workflows/mini-apps.yml]
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: "Exact beta version to publish from main. Leave blank to verify only."
+        type: string
+        required: false
 permissions: {}
 
 jobs:
@@ -129,9 +134,22 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
 
+  framework-checks:
+    needs: [cli, verify]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all platform builds and package checks
+        env:
+          CLI: ${{ needs.cli.result }}
+          VERIFY: ${{ needs.verify.result }}
+        run: |
+          echo "Platform builds $CLI, package checks $VERIFY"
+          [[ "$CLI" == success && "$VERIFY" == success ]]
+
   reviewed:
-    needs: verify
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [verify, framework-checks]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_version != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -140,22 +158,41 @@ jobs:
       publish: ${{ steps.check.outputs.publish }}
     steps:
       - id: check
+        name: Verify the requested version and independent approval
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.verify.outputs.version }}
+          REQUESTED_VERSION: ${{ inputs.release_version }}
+        shell: bash
         run: |
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
+          if [[ "$VERSION" != "$REQUESTED_VERSION" || ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]; then
+            echo "::error::The requested version must match the beta in this commit."
+            exit 1
+          fi
           tag="mini-apps-v$VERSION"
           if gh release view "$tag" -R "$GITHUB_REPOSITORY" --json isDraft --jq 'select(.isDraft == false)' | grep -q .; then exit 0; fi
-          prs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls")
-          pr=$(jq -er --arg sha "$GITHUB_SHA" '.[] | select(.merged_at and .base.ref == "main" and .merge_commit_sha == $sha) | .number' <<< "$prs")
-          head=$(jq -er --argjson pr "$pr" '.[] | select(.number==$pr) | .head.sha' <<< "$prs")
-          author=$(jq -er --argjson pr "$pr" '.[] | select(.number==$pr) | .user.login' <<< "$prs")
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$pr/reviews" | jq -e --arg head "$head" --arg author "$author" '
+          repo="repos/$GITHUB_REPOSITORY"
+          pr=$(gh api "$repo/commits/$GITHUB_SHA/pulls" | jq -e --arg sha "$GITHUB_SHA" '
+            map(select(.merged_at and .base.ref == "main" and .merge_commit_sha == $sha))
+            | if length == 1 then .[0] else error("Expected one merged PR for this main commit") end')
+          number=$(jq -er '.number' <<< "$pr")
+          head=$(jq -er '.head.sha' <<< "$pr")
+          author=$(jq -er '.user.login' <<< "$pr")
+          approvers=$(gh api --paginate --slurp "$repo/pulls/$number/reviews" | jq -r --arg head "$head" --arg author "$author" '
             flatten | map(select(.user.login != $author and (.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED")))
             | group_by(.user.login) | map(max_by(.id))
-            | any(.state == "APPROVED" and .commit_id == $head) and all(.state != "CHANGES_REQUESTED")'
-          echo 'publish=true' >> "$GITHUB_OUTPUT"
+            | if any(.state == "CHANGES_REQUESTED") then error("Unresolved change request") else .[] end
+            | select(.state == "APPROVED" and .commit_id == $head and .user.type == "User")
+            | .user.login')
+          for reviewer in $approvers; do
+            permission=$(gh api "$repo/collaborators/$reviewer/permission" --jq '.permission')
+            if [[ "$permission" == admin || "$permission" == write ]]; then
+              echo 'publish=true' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "::error::The final PR head needs independent approval from a maintainer with write access."
+          exit 1
 
   publish:
     needs: [verify, reviewed]

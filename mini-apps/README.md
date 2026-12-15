@@ -27,19 +27,7 @@ target/debug/wand inspect examples/lunch/.wand/app.wand
 
 ## Install the CLI
 
-The installer supports Apple silicon and Linux x64 or arm64. The native executable serves compiled apps without Node. To author an app, use Node 26 or 24 and pnpm 12.8.1.
-
-**Native install** · Once the [beta.10 prerelease](https://github.com/HayatoKanee/wand/releases) is available, run
-
-```sh
-curl -fsSL https://github.com/HayatoKanee/wand/releases/download/mini-apps-v0.1.0-beta.10/install.sh | sh
-export PATH="$HOME/.local/bin:$PATH"
-wand --version
-```
-
-The script checks the platform archive and starter against embedded hashes before switching the `wand` command. It leaves your shell configuration alone. To inspect the script first or install a downloaded CI build, follow the [installation guide](docs/installation.md).
-
-**From source** · After `pnpm verify`, run these commands in `mini-apps/` to work without a published release.
+After `pnpm verify`, keep the native executable, SDK and starter together. From the same workspace, run
 
 ```sh
 pnpm beta:pack .wand/bin
@@ -48,7 +36,7 @@ export PATH="$PWD/.wand/bin:$PATH"
 wand --version
 ```
 
-**Project-local CLI** · The [npm path](docs/installation.md#project-local-cli) uses the same native executable and pins its exact version in a new app. Use it only after the release notes confirm the npm package.
+The compiled app runs without Node. To use a prebuilt CLI on Apple silicon or Linux x64 or arm64, follow the [installation guide](docs/installation.md) with a matching archive. Use the npm commands only when release notes confirm the published version.
 
 ### New app
 
@@ -178,4 +166,6 @@ Run `pnpm schema` after a schema change. Run `pnpm beta:lock` and review the sta
 
 ## Join the project
 
-Try bringing one real workflow into an assistant. A useful contribution is a failing handoff, a minimal integration with an existing product service, or an independent run of the [profile fixtures](packages/wand/fixtures). Include the host version, revision, expected and observed results, and a small synthetic input. See the [contributor guide](AGENTS.md) and [private reporting route](SECURITY.md).
+A small fix can go straight to a pull request. For a profile change, compare the [fixtures](docs/mini-app-profile.md) in TypeScript and Rust. For a handoff, include the host, revision, steps and what changed after reopening both records. Use synthetic data and [report vulnerabilities privately](SECURITY.md).
+
+[Contribution guide](../CONTRIBUTING.md) · [Framework checks](AGENTS.md)

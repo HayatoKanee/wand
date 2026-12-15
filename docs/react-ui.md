@@ -67,7 +67,7 @@ See the [primitive types](../packages/core/src/domain/primitives.ts) and [React 
 
 ## Architecture
 
-See [DESIGN.md](../DESIGN.md) for the full architecture document, including the scene schema, provider integration, and implementation phases.
+The [original design notes](../DESIGN.md) give the motivation for the scene schema and provider interface.
 
 ## Contributing
 

@@ -77,6 +77,11 @@ A separate [model test](agent-test.md) exercises the structured context path wit
 
 ## Release decision
 
-An independent maintainer reviews the exact PR revision. CI on the merged revision verifies the archives and checks the approval of that PR head before publishing an opt-in prerelease. A passing PR build creates test artifacts only.
+In the public repository, every PR runs the framework checks. A normal push to `main` can build test artifacts. Publishing a GitHub prerelease requires a separate decision.
+
+1. Check the merged revision, the SDK version and the intended release notes. Confirm that the PR into `main` has both `build-and-test` and `framework-checks` passing.
+2. In GitHub Actions, run **Mini apps beta** on `main`. Enter the exact SDK beta version in `release_version`. Leave it blank for verification only.
+3. The workflow rebuilds and tests the archives, checks that the requested version matches the build, and finds the PR merged at that commit. It requires approval of the final PR head by another maintainer with write access. Unresolved requests for changes stop publication.
+4. Check the new GitHub prerelease and verify the downloaded files. Registry publication follows the separate [npm procedure](#verify-both-install-paths).
 
 For the [public beta trial](team-trial.md), an outside team must deploy its first workflow and then add a second authenticated workflow entirely in app code. Record both deployed revisions, app changes, time to a passing test, any framework edits and the reopened results for both items. Keep local container checks and independent adoption separate. Verify a supported AI host before claiming stable support.
