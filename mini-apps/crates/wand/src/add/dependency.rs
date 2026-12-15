@@ -145,7 +145,7 @@ pub(super) fn prepare(
     }
     let path = match &options.sdk {
         Some(path) => path.clone(),
-        None => std::env::current_exe()?.with_file_name(ARCHIVE),
+        None => crate::project::beside_cli(ARCHIVE)?,
     };
     if options.sdk.is_none() && !path.is_file() {
         if options.no_install || options.dry_run {

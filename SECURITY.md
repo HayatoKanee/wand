@@ -1,10 +1,14 @@
 # Wand security
 
-The MCP App release candidate pairs Wand CLI and SDK 0.1.0-beta.7 with open profile 0.1. Node 26 and 24 are supported for building and testing. The compiled server runs in Rust. The optional Node compatibility fixture uses Next.js 16 and React 19.
+The MCP App release candidate pairs Wand CLI and SDK 0.1.0-beta.8 with open profile 0.1. Node 26 and 24 are supported for building and testing. The compiled server runs in Rust. The optional Node compatibility fixture uses Next.js 16 and React 19.
 
 ## Report a problem
 
 [Report a vulnerability privately on GitHub](https://github.com/HayatoKanee/wand/security/advisories/new). Include the affected version, boundary and impact. Use synthetic data. Omit credentials, private app bundles, production traces and customer details.
+
+## Installation
+
+The versioned installer pins the SHA-256 of the platform archive and the starter. Verify the source of the script itself before running it. To inspect it, download it first and use `sh install.sh --from-dir .` with the verified assets from one release. The CLI uses the archives beside its real executable. Supply `--starter` and `--sdk` only for other trusted archives. Treat the npm launcher and its optional native package as executable code. Run initialization only inside a trusted parent directory.
 
 ## Operator responsibilities
 

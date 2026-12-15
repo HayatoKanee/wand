@@ -1,0 +1,90 @@
+#!/bin/sh
+# Generated for a single Wand release. Run this file with sh, or pipe it to sh.
+set -eu
+
+fail() {
+  printf 'wand: %s\n' "$*" >&2
+  exit 1
+}
+
+download() {
+  if [ -n "$source_dir" ]; then
+    cp "$source_dir/$1" "$stage/$1"
+  else
+    curl -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+      --retry 2 --connect-timeout 15 --max-time 180 --output "$stage/$1" "$base/$1"
+  fi
+  # Hash the bytes from stdin so spaces and special characters in paths are safe.
+  if command -v sha256sum >/dev/null; then
+    digest=$(sha256sum < "$stage/$1")
+  else
+    digest=$(shasum -a 256 < "$stage/$1")
+  fi
+  [ "${digest%% *}" = "$2" ] || fail "SHA-256 mismatch for $1"
+}
+
+main() {
+  version='@VERSION@'
+  base="https://github.com/HayatoKanee/wand/releases/download/mini-apps-v$version"
+  source_dir=
+  case $# in
+    0) ;;
+    2) [ "$1" = --from-dir ] && [ -d "$2" ] || fail 'expected --from-dir DIRECTORY'
+       source_dir=$(cd "$2" && pwd -P) ;;
+    *) fail 'usage: sh install.sh [--from-dir DIRECTORY]' ;;
+  esac
+  case "$(uname -s)-$(uname -m)" in
+    Darwin-arm64) platform=macos-arm64; sha='@macos-arm64@' ;;
+    Linux-aarch64|Linux-arm64) platform=linux-arm64; sha='@linux-arm64@' ;;
+    Linux-x86_64|Linux-amd64) platform=linux-x64; sha='@linux-x64@' ;;
+    *) fail 'supported platforms are Apple silicon and Linux arm64 or x64' ;;
+  esac
+  [ -n "$sha" ] || fail "this build does not include $platform"
+  bin=${WAND_INSTALL_DIR:-"$HOME/.local/bin"}
+  case "$bin" in /*) ;; *) fail 'WAND_INSTALL_DIR must be an absolute path' ;; esac
+  command -v sha256sum >/dev/null || command -v shasum >/dev/null || fail 'install sha256sum or shasum'
+  umask 077
+  mkdir -p "$bin"
+  if [ -L "$bin/wand" ]; then
+    case "$(readlink "$bin/wand")" in
+      .wand-*/wand) [ ! -d "$bin/wand" ] || fail "unexpected directory at $bin/wand" ;;
+      *) fail "refusing to replace an unrelated link at $bin/wand" ;;
+    esac
+  elif [ -e "$bin/wand" ]; then
+    fail "$bin/wand already exists. Choose a different WAND_INSTALL_DIR"
+  fi
+
+  stage=$(mktemp -d "$bin/.wand-install.XXXXXXXX")
+  trap 'rm -rf "$stage"' EXIT
+  trap 'exit 1' HUP INT TERM
+  archive="wand-$platform-$version.tgz"
+  starter="wand-mini-app-starter-$version.tgz"
+  download "$archive" "$sha"
+  download "$starter" '@STARTER@'
+  mkdir "$stage/release"
+  tar -xzf "$stage/$archive" -C "$stage/release" wand LICENSE "wand-sdk-$version.tgz"
+  mv "$stage/$starter" "$stage/release/"
+  [ "$("$stage/release/wand" --version)" = "wand $version" ] || fail 'unexpected CLI version'
+
+  # Only the last rename changes the command selected by the user's shell.
+  release=".wand-$version-$platform"
+  if [ -e "$bin/$release" ] || [ -L "$bin/$release" ]; then
+    [ ! -L "$bin/$release" ] && [ -x "$bin/$release/wand" ] || fail "unexpected install at $bin/$release"
+    for file in wand LICENSE "wand-sdk-$version.tgz" "$starter"; do
+      if [ -L "$bin/$release/$file" ] || ! cmp -s "$stage/release/$file" "$bin/$release/$file"; then
+        fail "existing $bin/$release differs from this build"
+      fi
+    done
+  else
+    mv "$stage/release" "$bin/$release"
+  fi
+  ln -s "$release/wand" "$stage/link"
+  mv -f "$stage/link" "$bin/wand"
+  printf 'Installed wand %s at %s/wand\n' "$version" "$bin"
+  case ":$PATH:" in
+    *":$bin:"*) ;;
+    *) printf 'Add %s to your PATH to use wand from this shell.\n' "$bin" ;;
+  esac
+}
+
+main "$@"

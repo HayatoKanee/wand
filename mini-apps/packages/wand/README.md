@@ -23,7 +23,7 @@ Call this before connecting your `McpServer` from `@modelcontextprotocol/server`
 
 The service checks ownership and returns `{ summary, details? }` for the account. Both `read_orders` and `open_orders` require `orders:read`. Reuse `ordersFeature(readOrders)` in a larger app. For an existing HTTP service, mount `createMcpHandlerForApp(app, { authenticate })` on a Node route. See the [integration guide](https://github.com/HayatoKanee/wand/blob/main/mini-apps/docs/existing-projects.md).
 
-To install the SDK alone, use `pnpm add ./wand-sdk-0.1.0-beta.7.tgz`. Add `zod@4.6.7` when importing it in your own action schemas.
+To install the SDK alone, use `pnpm add ./wand-sdk-0.1.0-beta.8.tgz`. Add `zod@4.6.7` when importing it in your own action schemas.
 
 ## One app, two ways to interact
 

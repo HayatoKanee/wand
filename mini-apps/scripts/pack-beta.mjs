@@ -6,11 +6,13 @@ import {
   cliFile,
   cliFiles,
   platforms,
+  releaseFiles,
   sdkFile,
   starterFile,
   version,
   verifyAssets,
 } from "./beta-assets.mjs";
+import { packInstallers } from "./pack-installers.mjs";
 import {
   cp,
   lstat,
@@ -180,10 +182,11 @@ try {
       throw Error(
         "Use a clean release directory for a different set of CLI platforms.",
       );
+  if (native.length) await packInstallers(assets, temp);
   await writeFile(join(assets, "SHA256SUMS"), await checksums(assets));
   await verifyAssets(assets);
   if (updateLock) await cp(starterLock, lock);
-  for (const name of [sdkFile, starterFile, ...native, "SHA256SUMS"])
+  for (const name of [...(await releaseFiles(assets)), "SHA256SUMS"])
     await rename(join(assets, name), join(dest, name));
   console.log(`Beta assets written to ${dest}`);
 } finally {

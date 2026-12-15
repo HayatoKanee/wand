@@ -6,13 +6,7 @@ Use `wand add` inside the TypeScript package that owns the service or routes. Fo
 
 ## Generate one feature
 
-Use Node 26 or 24. If you [built the CLI from source](../README.md#install-the-cli) and put it on your `PATH` with its SDK, skip the archive step. Otherwise, extract the **whole** trusted CLI archive for your platform. Keep the SDK tarball beside `wand`. For example, on Apple silicon, after verifying the release checksums, run these commands from the download directory.
-
-```sh
-mkdir wand-bin
-tar -xzf wand-macos-arm64-0.1.0-beta.7.tgz -C wand-bin
-export PATH="$PWD/wand-bin:$PATH"
-```
+Use Node 26 or 24. [Install Wand](installation.md) once or [build from source](../README.md#install-the-cli). Keep the matching SDK archive beside the executable. For a project with a local CLI, replace `wand` with `pnpm exec wand`.
 
 Run the following commands in the existing package.
 
@@ -113,6 +107,6 @@ Check the result with two test accounts. Open orders for the first, change the p
 
 - `wand add` defaults to `status`. `wand add order-status --dir apps/shop` creates `order-status` files and the `read_order_status` and `open_order_status` tools.
 - `--dry-run` shows the file and dependency plan without writing files or invoking the package manager. Repeating the command keeps identical files. Edited files block generation before the first write.
-- Wand keeps an existing SDK declaration by default. To install or upgrade from a specific build, pass `--sdk /path/to/wand-sdk-0.1.0-beta.7.tgz`. Use only trusted archives. The CLI checks the package name, version and summary export.
+- Wand keeps an existing SDK declaration by default. To install or upgrade from a specific build, pass `--sdk /path/to/wand-sdk-0.1.0-beta.8.tgz`. Use only trusted archives. The CLI checks the package name, version and summary export.
 - For a new dependency, the CLI copies the archive to `vendor/` and invokes pnpm or npm with lifecycle scripts disabled. It checks the package manager declaration, lockfiles and enclosing workspace. An unmarked standalone package defaults to pnpm. Review the manifest and lockfile changes. Include the referenced archive in your build inputs. If installation fails, the generated files remain available for a manual install.
 - With another package manager, run `wand add orders --no-install` and install the staged SDK using your project's dependency policy. A source-built CLI without a nearby SDK can generate just the module and test this way.

@@ -18,6 +18,17 @@ The [lunch app](mini-apps/examples/lunch) starts with two reservations. Here is 
 
 Your service checks permissions, owns the saved state and returns the result. A host with no view support can use the text tools.
 
+## Install Wand
+
+Once the [beta.8 release](https://github.com/HayatoKanee/wand/releases) is available, install the native CLI on Apple silicon or Linux x64 or arm64.
+
+```sh
+curl -fsSL https://github.com/HayatoKanee/wand/releases/download/mini-apps-v0.1.0-beta.8/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+For an unreleased build, use the [source instructions below](#try-it-from-source) or [install the downloaded CI files](mini-apps/docs/installation.md). Developers can also [pin the CLI in a project](mini-apps/docs/installation.md#project-local-cli) when the npm package is available.
+
 ## Try it from source
 
 From the repository root, use [Node 26](mini-apps/.node-version) or Node 24, [pnpm 12.8.1](https://pnpm.io/installation) and Rust 1.92 or newer.

@@ -38,19 +38,18 @@ fn compile(staged: &Path) -> Result<()> {
     Ok(())
 }
 
-fn starter_path() -> Result<PathBuf> {
-    let file = concat!("wand-mini-app-starter-", env!("CARGO_PKG_VERSION"), ".tgz");
-    let local = PathBuf::from(file);
-    if local.is_file() {
-        return Ok(local);
-    }
-    Ok(std::env::current_exe()?.with_file_name(file))
+// A user-facing symlink can live in a different directory from the release.
+pub(crate) fn beside_cli(name: &str) -> Result<PathBuf> {
+    Ok(std::env::current_exe()?
+        .canonicalize()?
+        .with_file_name(name))
 }
 
-pub fn init(directory: &Path, starter: Option<PathBuf>) -> Result<()> {
+pub fn init(directory: &Path, starter: Option<PathBuf>, pin_cli: bool) -> Result<()> {
+    const STARTER: &str = concat!("wand-mini-app-starter-", env!("CARGO_PKG_VERSION"), ".tgz");
     let path = match starter {
         Some(p) => p,
-        None => starter_path()?,
+        None => beside_cli(STARTER)?,
     };
     let input = File::open(&path)
         .with_context(|| format!("open {} or specify --starter <archive>", path.display()))?;
@@ -59,10 +58,41 @@ pub fn init(directory: &Path, starter: Option<PathBuf>) -> Result<()> {
         let _ = fs::remove_dir_all(directory);
         return Err(error);
     }
-    println!(
-        "Created {}. Run pnpm install --frozen-lockfile --ignore-scripts and pnpm verify there. Then run pnpm setup and wand dev.",
-        directory.display()
+    println!("Created {}.", directory.display());
+    if pin_cli {
+        install_cli(directory)?;
+        println!("Run pnpm verify in the new app. Then run pnpm setup and pnpm dev.");
+    } else {
+        println!(
+            "Run pnpm install --frozen-lockfile --ignore-scripts and pnpm verify in the new app with wand on PATH."
+        );
+    }
+    Ok(())
+}
+
+// Keep the package out of its own starter lockfile. After unpacking, pin
+// exactly this version so later project scripts work outside the npx cache.
+fn install_cli(directory: &Path) -> Result<()> {
+    let args = [
+        "add",
+        "--save-dev",
+        "--save-exact",
+        "--ignore-workspace",
+        "--ignore-scripts",
+        concat!("@wand/cli@", env!("CARGO_PKG_VERSION")),
+    ];
+    let retry = format!(
+        "the app is in {}. To finish, run pnpm {} there",
+        directory.display(),
+        args.join(" ")
     );
+    let status = Command::new("pnpm")
+        .args(args)
+        .current_dir(directory)
+        .env_remove("WAND_IDENTITIES")
+        .status()
+        .with_context(|| format!("starting pnpm failed, {retry}"))?;
+    ensure!(status.success(), "pnpm failed, {retry}");
     Ok(())
 }
 

@@ -5,7 +5,7 @@ description: Build, integrate, or verify a TypeScript Wand MCP App. Use wand add
 
 # Build a Wand task
 
-Read the project's `AGENTS.md` and find where it connects its services and authenticates requests. Use the matching `wand` executable.
+Read the project's `AGENTS.md` and find where it connects its services and authenticates requests. Use `pnpm exec wand` for a project-local CLI or the matching native `wand` on PATH.
 
 ## Integrate with an existing package
 
@@ -36,7 +36,7 @@ Write down the user's outcome, the resource they mean, the smallest useful text 
 
 ## Verify without live accounts
 
-In the standalone app run `pnpm verify`, then `wand inspect`. Check each entry, JSON schema, permission, UI resource and tool visibility. Use `wand inspect --profile` for the open manifest. These checks need no production credentials.
+In the standalone app run `pnpm verify`, then `pnpm exec wand inspect`. Check each entry, JSON schema, permission, UI resource and tool visibility. Use `wand inspect --profile` for the open manifest. These checks need no production credentials.
 
 Add tests for the actual change. Start two tasks, choose different resources, let the assistant continue one, then reopen both. Assert the chosen change and the untouched resource. Cover another account, a read-only actor, a stale revision and a retry after a committed write. In the framework checkout run `pnpm test:e2e` from the workspace root.
 
