@@ -91,7 +91,9 @@ For an app created with `wand init`, follow the [standalone instructions](exampl
 
 ## What an app author writes
 
-Choose the smallest interaction the person needs. For a choice like the [pickup reservation](examples/lunch/src/pickup/task.ts), add `ask: "select_pickup"` to the task's `handoff`. Wand uses the existing selector's title as the question and reads the answer from saved state. The agent receives `needs_input`, `answered` or `unavailable`. [See what each state means](docs/tasks.md#ask-for-one-choice)
+For a single question use [`wand add meals --view choice`](docs/interactions.md#save-one-choice). Your service provides `read` and `select`. The generated feature gives the person buttons or a menu and the assistant a way to check the saved answer.
+
+For a choice with additional controls like the [pickup reservation](examples/lunch/src/pickup/task.ts), add `ask: "select_pickup"` to the task's `handoff`. Wand uses the existing selector's title as the question and reads the answer from saved state. The agent receives `needs_input`, `answered` or `unavailable`. [See what each state means](docs/tasks.md#ask-for-one-choice)
 
 For a 3D model, run one of these commands in the existing product package.
 
@@ -141,13 +143,15 @@ The native runtime embeds QuickJS and exposes SQLite, UUIDs and bundled views. U
 
 When opting into `handoff.ask`, [update strict read parsers](docs/tasks.md#adopt-this-on-an-existing-task) for the new `interaction` field. The lunch starter demonstrates the change in [app version 0.4.0](examples/lunch/README.md#upgrade-the-lunch-app-from-030). Existing tasks without `ask` retain their schemas.
 
+From beta.10, update the CLI and SDK together for `--view choice`. Existing task bindings keep working. The new option uses the same handoff as a task with `ask`.
+
 From beta.9, update the CLI and SDK together for the new model modes. The original `--view model` still creates a viewer. Keep edited files and [add the selection or edit bindings](docs/interactions.md#let-the-person-point-then-let-either-participant-edit) by hand. The CLI refuses to replace a different module or test. Rebuild the app to get the new feedback and conflict recovery. Existing tool names, profile 0.1 and saved data are unchanged.
 
 From beta.8, update the CLI, SDK archive and lockfile together to use the new `--view` options. Existing `wand add` commands still generate summaries. The new views use profile 0.1 and add no database migrations.
 
 From beta.7, use the new installer or keep the matching SDK and starter beside the executable. `wand init` now ignores archives in the current directory. Pass `--starter FILE` to select a different trusted archive. Existing projects can keep the native CLI on `PATH`. Profile 0.1 and saved data are unchanged.
 
-From beta.6, extract the entire CLI archive and run `wand add orders --sdk /path/to/wand-sdk-0.1.0-beta.10.tgz` to upgrade an existing package and add a feature. You can also update the SDK alone. Existing app definitions and HTTP handlers keep their signatures. Profile 0.1 and stored data are unchanged.
+From beta.6, extract the entire CLI archive and run `wand add orders --sdk /path/to/wand-sdk-0.1.0-beta.11.tgz` to upgrade an existing package and add a feature. You can also update the SDK alone. Existing app definitions and HTTP handlers keep their signatures. Profile 0.1 and stored data are unchanged.
 
 From beta.5, update the SDK archive and lockfile. Existing Node apps can keep the HTTP adapter. For the native starter, switch to a default app factory and follow the [identity and database migration](examples/lunch/README.md#upgrade-from-beta5). Rebuild both views and server. Profile 0.1 is unchanged. The lunch app adds dedicated `read_cart` and `read_pickups` tools.
 

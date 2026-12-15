@@ -3,7 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { build } from "vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
 
-for (const name of ["summary", "form", "model"]) {
+for (const name of ["summary", "choice", "form", "model"]) {
   const result = await build({
     root: name === "summary" ? name : "views/" + name,
     configFile: false,

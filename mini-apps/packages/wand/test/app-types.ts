@@ -1,4 +1,5 @@
 import { defineSummary } from "../dist/summary.js";
+import { defineChoice, type ChoiceService } from "../dist/choice.js";
 import { defineForm } from "../dist/form.js";
 import {
   defineModel,
@@ -156,6 +157,29 @@ const draft = {
 } as const;
 const identity = { id: "example.draft", title: "Draft", version: "0.1.0" };
 const record = { taskId: crypto.randomUUID(), revision: 1, summary: "A draft" };
+declare const service: ChoiceService;
+const meals = defineChoice({
+  name: "meals",
+  title: "Lunch",
+  question: "Rice or noodles?",
+  presentation: "menu",
+  permission: "meals:read",
+  read: service.read,
+  select: {
+    permission: "meals:select",
+    run(actor, input) {
+      // @ts-expect-error A selection needs a task ID, revision and operation ID.
+      service.select(actor, { value: input.value });
+      // @ts-expect-error Only a stable option value can be selected.
+      void input.label;
+      return service.select(actor, input);
+    },
+  },
+});
+void meals.actions.select_meals;
+// @ts-expect-error A choice has no arbitrary submit action.
+void meals.actions.save_meals;
+defineApp({ ...identity, features: [meals] });
 const model = defineModel({
   name: "part",
   title: "Inspect part",

@@ -1,6 +1,6 @@
 {
   "name": "@wand/sdk",
-  "version": "0.1.0-beta.10",
+  "version": "0.1.0-beta.11",
   "private": true,
   "type": "module",
   "bin": {
@@ -43,6 +43,10 @@
     "./summary": {
       "types": "./dist/summary.d.ts",
       "import": "./dist/summary.js"
+    },
+    "./choice": {
+      "types": "./dist/choice.d.ts",
+      "import": "./dist/choice.js"
     },
     "./form": {
       "types": "./dist/form.d.ts",

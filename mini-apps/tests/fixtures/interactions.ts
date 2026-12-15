@@ -4,6 +4,7 @@ import { ActionError, defineApp, type Actor } from "@wand/sdk";
 import { defineModel, type Edit } from "@wand/sdk/model";
 import { defineForm, type Values } from "@wand/sdk/form";
 import type { Runtime } from "@wand/sdk/runtime";
+import { partsFeature } from "../wand/parts.ts";
 
 const fields = {
   name: { type: "text", label: "Draft name", maxLength: 40 },
@@ -118,9 +119,27 @@ function selected(draft: Data) {
   };
 }
 
+function partChoice({ taskId, revision, part }: Data) {
+  return {
+    taskId,
+    revision,
+    selected: part,
+    options: [
+      { value: "base", label: "Base", detail: "Lower support" },
+      { value: "Top piece", label: "Shade" },
+    ],
+  };
+}
+
 export default function createApp(runtime: Runtime) {
   const drafts = store(runtime, "draft");
   const shapes = store(runtime, "shape");
+  const parts = store(runtime, "parts");
+  const choice = partsFeature({
+    read: (actor, input) => partChoice(parts.read(actor, input)),
+    select: (actor, { value, ...input }) =>
+      partChoice(parts.write(actor, { ...input, part: value })),
+  });
   const form = defineForm({
     name: "draft",
     title: "Edit draft",
@@ -161,6 +180,6 @@ export default function createApp(runtime: Runtime) {
     id: "example.studio",
     title: "Studio",
     version: "1.0.0",
-    features: [form, shape],
+    features: [form, shape, choice],
   });
 }

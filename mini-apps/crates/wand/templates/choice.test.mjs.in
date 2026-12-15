@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { create{{pascal}}App } from "../../{{module}}";
+
+test("{{title}} lets the person choose and the assistant resume the saved answer", async () => {
+  const taskId = crypto.randomUUID();
+  const options = [{ value: "a", label: "A" }, { value: "b", label: "B" }];
+  let state = { taskId, revision: 0, options, selected: null };
+  let writes = 0;
+  const app = create{{pascal}}App({
+    read: () => state,
+    select: (_actor, { value, revision }) => {
+      assert.equal(revision, state.revision);
+      assert.ok(options.some((option) => option.value === value));
+      writes++;
+      state = { ...state, selected: value, revision: revision + 1 };
+      return state;
+    },
+  });
+  const user = { id: "customer", permissions: ["{{key}}:read", "{{key}}:select"] };
+  const { open_{{key}}: open, read_{{key}}: read, select_{{key}}: select } = app.actions;
+  assert.equal((await open.invoke(user, {})).data.interaction.status, "needs_input");
+  const change = { taskId, revision: 0, operationId: crypto.randomUUID(), value: "b" };
+  assert.equal(select.visibility, "app");
+  await assert.rejects(select.invoke({ ...user, permissions: ["{{key}}:read"] }, change), /authorized/);
+  await select.invoke(user, change);
+  const { data } = await read.invoke(user, { taskId, expectedRevision: 1 });
+  assert.deepEqual(data.interaction.answer, options[1]);
+  await assert.rejects(read.invoke(user, { taskId, expectedRevision: 0 }), /changed/);
+  assert.equal(writes, 1);
+});

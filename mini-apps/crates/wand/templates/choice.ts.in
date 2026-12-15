@@ -1,0 +1,29 @@
+import { defineApp } from "@wand/sdk";
+import { defineChoice, type ChoiceService } from "@wand/sdk/choice";
+
+export type Service = ChoiceService;
+
+export function {{camel}}Feature(service: Service) {
+  return defineChoice({
+    name: "{{key}}",
+    title: "{{title}}",
+    question: "Which option would you like?",
+    permission: "{{key}}:read",
+    read: (actor, input) => service.read(actor, input),
+    select: {
+      permission: "{{key}}:select",
+      run: (actor, input) => service.select(actor, input),
+    },
+  });
+}
+
+export function create{{pascal}}App(service: Service) {
+  return defineApp({
+    id: "app.{{slug}}",
+    title: "{{title}}",
+    version: "1.0.0",
+    instructions:
+      "Call open_{{key}} once. Wait for the person's choice. Use read_{{key}} with the shared taskId and expectedRevision to check the saved answer. Ask if the task is unclear. A choice never approves a purchase.",
+    features: [{{camel}}Feature(service)],
+  });
+}

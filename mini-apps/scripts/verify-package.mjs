@@ -166,6 +166,10 @@ try {
         );
         if (suite === "interactions") {
           // Build an app with no widget source directory using only the packed SDK.
+          execFileSync(binary, ["add", "parts", "--view", "choice"], {
+            cwd: consumer,
+            stdio: "inherit",
+          });
           await rename(
             join(consumer, "widget"),
             join(temporary, "original-widget"),
@@ -325,7 +329,7 @@ try {
         const token = () => randomBytes(32).toString("base64url");
         const permissions =
           suite === "interactions"
-            ? ["studio:read", "studio:edit"]
+            ? ["studio:read", "studio:edit", "parts:read", "parts:select"]
             : starterApp
               ? [
                   "cart:read",
@@ -350,9 +354,11 @@ try {
           id: "alice",
           token: token(),
           permissions:
-            starterApp && suite !== "interactions"
-              ? ["cart:read", "pickup:read"]
-              : [permissions[0]],
+            suite === "interactions"
+              ? ["studio:read", "parts:read"]
+              : starterApp
+                ? ["cart:read", "pickup:read"]
+                : [permissions[0]],
         };
         console.log(`Testing the packed SDK with ${suite} in ${mode} mode.`);
         await pnpm(

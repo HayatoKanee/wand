@@ -11,6 +11,8 @@ node --test test/wand/orders.test.mjs
 
 For a model, `wand add design --view model` generates an inspector. Implement `read` and `load`. Choose `--mode select` to add a saved part choice with `select` or `--mode edit` for `select` plus `save`. A standalone form generated with `--view form` takes `read` and `save`. The submit tool defaults to the view. Include `--skill` for the optional coding agent guide.
 
+For one saved choice, run `wand add meals --view choice`. Supply `read` and `select`. Both return `{ taskId, revision, options, selected }`. Each option has a unique string `value`, a public `label` and optional `detail`. Start with `selected: null`. Set the question and choose `presentation: "buttons"` (default) or `"menu"` in the generated feature.
+
 ## Use your MCP server
 
 ```ts
@@ -25,7 +27,7 @@ Call this before connecting your `McpServer` from `@modelcontextprotocol/server`
 
 The service checks ownership and returns `{ summary, details? }` for the account. Both `read_orders` and `open_orders` require `orders:read`. Reuse `ordersFeature(readOrders)` in a larger app. For an existing HTTP service, mount `createMcpHandlerForApp(app, { authenticate })` on a Node route.
 
-To install the SDK alone, use `pnpm add ./wand-sdk-0.1.0-beta.10.tgz`. Add `zod@4.6.7` when importing it in your own action schemas.
+To install the SDK alone, use `pnpm add ./wand-sdk-0.1.0-beta.11.tgz`. Add `zod@4.6.7` when importing it in your own action schemas.
 
 ## One app, two ways to interact
 
@@ -63,18 +65,19 @@ Use the matching `wand` executable and the starter's build scripts. Node 26 or 2
 
 `wand serve` runs the bundle in the Rust MCP server. The TypeScript factory must produce the same definition on every call. Only open the database or generate IDs during action execution. This runtime supports bundled views, UUIDs and SQLite. It has no Node modules, network client or persistent JS globals. Use the Node adapter for an existing HTTP service that needs Node APIs.
 
-| Import                          | Use                                                                                            |
-| ------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `@wand/sdk`                     | Define actions, bind tasks, assemble an app and validate profiles                              |
-| `@wand/sdk/runtime`             | Import the `Runtime` and `SqliteDatabase` types                                                |
-| `@wand/sdk/task`                | Describe choices with `defineTask` and `Select`. Use `createTaskSession` for a custom renderer |
-| `@wand/sdk/dom`                 | Mount a task with `mountTask(root, task)`                                                      |
-| `@wand/sdk/mcp`                 | Register an app on an MCP server or create a Node HTTP handler                                 |
-| `@wand/sdk/summary`             | Turn one authorized read into a text answer and a refreshable view with `defineSummary`        |
-| `@wand/sdk/form`                | Build a saved draft with `defineForm`, `FormService` and `Values`                              |
-| `@wand/sdk/model`               | Use `defineModel` with `ModelSource`, `ModelPickerService` or `ModelEditorService`             |
-| `@wand/sdk/bearer`              | Configure test accounts for the Node adapter                                                   |
-| `@wand/sdk/profile.schema.json` | Validate the structure of an external profile                                                  |
+| Import                          | Use                                                                                               |
+| ------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `@wand/sdk`                     | Define actions, bind tasks, assemble an app and validate profiles                                 |
+| `@wand/sdk/runtime`             | Import the `Runtime` and `SqliteDatabase` types                                                   |
+| `@wand/sdk/task`                | Describe choices with `defineTask` and `Select`. Use `createTaskSession` for a custom renderer    |
+| `@wand/sdk/dom`                 | Mount a task with `mountTask(root, task)`                                                         |
+| `@wand/sdk/mcp`                 | Register an app on an MCP server or create a Node HTTP handler                                    |
+| `@wand/sdk/summary`             | Turn one authorized read into a text answer and a refreshable view with `defineSummary`           |
+| `@wand/sdk/choice`              | Ask one question with `defineChoice` and bind a `ChoiceService` for reading and saving the answer |
+| `@wand/sdk/form`                | Build a saved draft with `defineForm`, `FormService` and `Values`                                 |
+| `@wand/sdk/model`               | Use `defineModel` with `ModelSource`, `ModelPickerService` or `ModelEditorService`                |
+| `@wand/sdk/bearer`              | Configure test accounts for the Node adapter                                                      |
+| `@wand/sdk/profile.schema.json` | Validate the structure of an external profile                                                     |
 
 React is optional. The standalone `wand-build-views` command builds only the HTML for a project serving its own MCP endpoint.
 

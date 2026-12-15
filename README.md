@@ -35,7 +35,9 @@ To try the conversation, [connect your host](mini-apps/README.md#connect-a-host)
 
 ## Build your app
 
-Choose a [model or form](mini-apps/docs/interactions.md) for an existing product. `wand add design --view model` generates a viewer with two service methods. Add `--mode select` for a third method that saves a part choice or `--mode edit` for a fourth that saves edits. A standalone form uses `wand add draft --view form`. The product owns the data and authorization.
+For a single question, run [`wand add meals --view choice`](mini-apps/docs/interactions.md#save-one-choice). Supply `read` and `select`. The person picks an option in chat and the assistant reads the saved answer for that task and revision.
+
+For a [model or form](mini-apps/docs/interactions.md), choose how much control the person needs. `wand add design --view model` generates a viewer with two service methods. Add `--mode select` for a third method that saves a part choice or `--mode edit` for a fourth that saves edits. A standalone form uses `wand add draft --view form`. The product owns the data and authorization.
 
 [Build the CLI from this checkout](mini-apps/README.md#install-the-cli) or [install the matching CI files](mini-apps/docs/installation.md). Use the same revision for the CLI, SDK and starter.
 

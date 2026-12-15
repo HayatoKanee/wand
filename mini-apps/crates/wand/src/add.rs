@@ -37,6 +37,7 @@ pub struct Options {
 #[derive(Clone, Copy, ValueEnum)]
 enum View {
     Summary,
+    Choice,
     Form,
     Model,
 }
@@ -53,6 +54,7 @@ impl View {
     fn export(self) -> &'static str {
         match self {
             Self::Summary => "./summary",
+            Self::Choice => "./choice",
             Self::Form => "./form",
             Self::Model => "./model",
         }
@@ -63,6 +65,10 @@ impl View {
             Self::Summary => (
                 include_str!("../templates/feature.ts.in"),
                 include_str!("../templates/feature.test.mjs.in"),
+            ),
+            Self::Choice => (
+                include_str!("../templates/choice.ts.in"),
+                include_str!("../templates/choice.test.mjs.in"),
             ),
             Self::Form => (
                 include_str!("../templates/form.ts.in"),
@@ -156,9 +162,10 @@ pub fn run(options: Options) -> Result<()> {
         "--mode is only available with --view model"
     );
     let mode = options.mode.unwrap_or_default();
+    let selectable = matches!(options.view, View::Choice) || mode != ModelMode::View;
     ensure!(
-        mode == ModelMode::View || feature.key.len() <= 57,
-        "use at most 57 characters for a selectable model"
+        !selectable || feature.key.len() <= 57,
+        "use at most 57 characters for a choice or selectable model"
     );
     let root = options
         .dir
@@ -207,6 +214,13 @@ pub fn run(options: Options) -> Result<()> {
         View::Summary => {
             println!("Use your product's read{name}(actor) to return {{ summary, details? }}.");
             format!("read{name}")
+        }
+        View::Choice => {
+            println!(
+                "Supply read and select (2 methods). Require {}:select, check the offered value and revision, and store an operation receipt.",
+                feature.key
+            );
+            format!("{}Service", feature.camel())
         }
         View::Model => {
             match mode {

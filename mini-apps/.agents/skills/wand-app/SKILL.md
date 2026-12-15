@@ -14,6 +14,7 @@ Choose one command in the package that owns the service. Use the product's featu
 | Need                    | Command                                      | Product methods                              |
 | ----------------------- | -------------------------------------------- | -------------------------------------------- |
 | Answer a question       | `wand add orders`                            | `readOrders` returns `{ summary, details? }` |
+| Choose one option       | `wand add meals --view choice`               | `read` and `select`                          |
 | Inspect a model         | `wand add design --view model`               | `read` and `load`                            |
 | Save a choice of part   | `wand add design --view model --mode select` | Add `select`                                 |
 | Edit the selected part  | `wand add design --view model --mode edit`   | Add `select` and `save`                      |
@@ -38,10 +39,12 @@ Write down the user's outcome, the resource they mean, the smallest useful text 
 
 ## Implement in app code
 
+For one saved choice, use `defineChoice` from `@wand/sdk/choice` or the generated feature. Write the question and choose buttons or a menu. Return `{ taskId, revision, options, selected }` from both methods. Use stable option values and public labels. Verify the offered value, actor and revision before saving. Return the original receipt on a matching retry. The assistant reads the answer with the shared task ID and revision.
+
 Use a built-in view when it fits. In an existing package, `wand add design --view model` generates a read-only model and `wand add draft --view form` generates a draft. In an existing app use `defineModel` from `@wand/sdk/model` or `defineForm` from `@wand/sdk/form`. No widget directory is needed. Return `{ taskId, revision, summary }` plus the declared values from your service. Authorize the separate base64 GLB read for the exact revision. Only expose form submission to the assistant with `visibility: "both"` when the product allows it. Explain when to open once and wait for the person, then read the saved task before an edit.
 
 1. Add a small service boundary with the operations the task needs. Persist by account and task. Save a receipt keyed by operation ID and input for each write. Reuse that ID after a lost response.
-2. For a choice, follow `src/pickup/task.ts` and `src/pickup/feature.ts`. Otherwise use `defineAction` with strict input, structured output, and a concise text summary. Register the feature once in `src/server/app.ts`.
+2. For choices with additional controls, follow `src/pickup/task.ts` and `src/pickup/feature.ts`. For other actions use `defineAction` with strict input, structured output, and a concise text summary. Register the feature once in `src/server/app.ts`.
 3. Add a view only where it helps. Load it with `runtime.readView("name")` from `widget/name/index.html`. Keep service code and credentials out of views. The Rust runner supplies SQLite and UUIDs. Keep Node imports out of the portable entry.
 4. On a scoped task, set `handoff: { name, description }` to generate a model-only read that requires the task ID. For a decision the person owns, add `ask` with the action name of one `Select`. Write its title as a question and expose only option values, labels and details suitable for the model. Keep the view pure. It also runs on the server for these reads.
 5. Use `defineApp({ instructions, ... })` to explain when to ask and wait (`needs_input`), stop (`unavailable`) or use a saved answer (`answered`). Read the exact task with `expectedRevision` when supplied. If stale or ambiguous, ask the person to check the choice. A selection alone never requests a further edit.

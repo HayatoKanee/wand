@@ -3,7 +3,7 @@ import type { SelectControl } from "./task-definition.js";
 
 // Only the public option crosses this boundary. An option's input can
 // contain other arguments that are meaningful only to the view.
-const option = z.strictObject({
+export const choiceOption = z.strictObject({
   value: z.string().min(1),
   label: z.string().regex(/\S/),
   detail: z.string().optional(),
@@ -15,9 +15,13 @@ export const choiceInteraction = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("needs_input"),
     question,
-    options: z.array(option).min(1),
+    options: z.array(choiceOption).min(1),
   }),
-  z.strictObject({ status: z.literal("answered"), question, answer: option }),
+  z.strictObject({
+    status: z.literal("answered"),
+    question,
+    answer: choiceOption,
+  }),
   z.strictObject({ status: z.literal("unavailable"), question }),
 ]);
 export type ChoiceInteraction = z.infer<typeof choiceInteraction>;
@@ -51,7 +55,7 @@ export function describeChoice(
 }
 
 export function choiceText(result: ChoiceInteraction): string {
-  const describe = ({ label, detail }: z.infer<typeof option>) =>
+  const describe = ({ label, detail }: z.infer<typeof choiceOption>) =>
     detail ? `${label} (${detail})` : label;
   switch (result.status) {
     case "needs_input":

@@ -16,6 +16,133 @@ const saved = z.object({
 });
 const defaults = { name: "Lamp", size: 18, finish: "matte", lit: false };
 
+test("a generated choice survives a lost reply and pins the answer to one task revision", async ({
+  page,
+  baseURL,
+}) => {
+  const url = new URL("/api/mcp", baseURL);
+  const widget = await connect(url, owner, true);
+  const assistant = await connect(url, owner);
+  const stranger = await connect(url, other, true);
+  const viewer = await connect(url, reader, true);
+  const attempts: unknown[] = [];
+  const messages: string[] = [];
+  try {
+    const host = await createHost(
+      page,
+      url,
+      (name, args, result) => {
+        if (name !== "select_parts" || result.isError) return;
+        attempts.push(args);
+        if (attempts.length === 1) throw new Error("Interrupted after commit");
+      },
+      {
+        message: (text) => {
+          messages.push(text);
+          return true;
+        },
+      },
+    );
+    const first = await host.open(widget, "parts");
+    const reference = z.object({ taskId: z.uuidv4() });
+    const { taskId } = reference.parse(first.structuredContent);
+    expect(first.structuredContent).toMatchObject({
+      revision: 0,
+      interaction: { status: "needs_input" },
+    });
+    const otherTask = await assistant.callTool({
+      name: "open_parts",
+      arguments: {},
+    });
+    const otherId = reference.parse(otherTask.structuredContent).taskId;
+    expect(otherId).not.toBe(taskId);
+    const read = {
+      name: "read_parts",
+      arguments: { taskId, expectedRevision: 1 },
+    };
+    const change = {
+      name: "select_parts",
+      arguments: {
+        taskId,
+        revision: 0,
+        operationId: randomUUID(),
+        value: "base",
+      },
+    };
+    expect(
+      (await stranger.callTool({ name: "read_parts", arguments: { taskId } }))
+        .isError,
+    ).toBe(true);
+    for (const user of [viewer, stranger])
+      expect((await user.callTool(change)).isError).toBe(true);
+    expect(
+      (
+        await widget.callTool({
+          ...change,
+          arguments: { ...change.arguments, value: "missing" },
+        })
+      ).isError,
+    ).toBe(true);
+    const base = host.frame.getByRole("button", { name: "Base" });
+    const send = host.frame.getByRole("button", {
+      name: "Send choice to chat",
+    });
+    await expect(send).toBeHidden();
+    await base.click();
+    await expect(host.frame.getByRole("alert")).toContainText(
+      "Could not confirm",
+    );
+    await expect(base).toHaveAttribute("aria-pressed", "false");
+    await base.press("Enter");
+    await expect(base).toHaveAttribute("aria-pressed", "true");
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]).toEqual(attempts[0]);
+    await expect.poll(() => host.context()).toEqual({ ...read, revision: 1 });
+    expect(messages).toEqual([]);
+    await send.click();
+    await expect(host.frame.getByRole("status")).toContainText("Choice sent");
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain(
+      `read_parts(${JSON.stringify(read.arguments)})`,
+    );
+    expect(messages[0]).not.toMatch(/Base|Lower support|select_parts/);
+    expect((await assistant.callTool(read)).structuredContent).toMatchObject({
+      taskId,
+      revision: 1,
+      interaction: {
+        status: "answered",
+        answer: { value: "base", label: "Base" },
+      },
+    });
+    expect((await widget.callTool(change)).isError).toBe(true);
+    const shade = host.frame.getByRole("button", { name: "Shade" });
+    await shade.click();
+    await expect(shade).toHaveAttribute("aria-pressed", "true");
+    const stale = await assistant.callTool(read);
+    expect(stale.isError).toBe(true);
+    expect(stale.content[0]).toMatchObject({
+      text: expect.stringContaining("changed"),
+    });
+    const reopened = await host.open(widget, "parts", { taskId });
+    expect(reopened.structuredContent).toMatchObject({
+      revision: 2,
+      selected: "Top piece",
+    });
+    await expect(
+      host.frame.getByRole("button", { name: "Shade" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    const untouched = await assistant.callTool({
+      name: "read_parts",
+      arguments: { taskId: otherId },
+    });
+    expect(untouched.structuredContent).toEqual(otherTask.structuredContent);
+  } finally {
+    await Promise.all(
+      [widget, assistant, stranger, viewer].map((client) => client.close()),
+    );
+  }
+});
+
 test("a form submits once, recovers a lost reply and asks the host only on a click", async ({
   page,
   baseURL,

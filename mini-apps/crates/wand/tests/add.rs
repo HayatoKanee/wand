@@ -278,6 +278,67 @@ fn refuses_a_symlinked_output_directory() {
     assert!(!project.0.join("test").exists());
 }
 #[test]
+fn choice_creates_a_scoped_handoff_without_a_widget_or_model() {
+    let project = Project::new(r#"{"type":"module"}"#);
+    let args = ["lunch-menu", "--view", "choice", "--no-install"];
+    let dry = project.add(&[
+        "lunch-menu",
+        "--view",
+        "choice",
+        "--dry-run",
+        "--no-install",
+    ]);
+    assert!(dry.status.success(), "{dry:?}");
+    assert!(!project.0.join("wand").exists());
+    let result = project.add(&args);
+    assert!(result.status.success(), "{result:?}");
+    let output = String::from_utf8_lossy(&result.stdout);
+    assert!(output.contains("read and select") && output.contains("lunch_menu:select"));
+    assert!(output.contains("createLunchMenuApp(lunchMenuService)"));
+    let source = fs::read_to_string(project.0.join("wand/lunch-menu.ts")).unwrap();
+    assert!(source.contains("@wand/sdk/choice") && source.contains("lunchMenuFeature"));
+    assert!(!source.contains("{{") && !project.0.join("widget").exists());
+    assert!(project.0.join("test/wand/lunch-menu.test.mjs").is_file());
+    assert!(project.add(&args).status.success());
+    project.rejected(
+        &["lunch-menu", "--view", "form", "--no-install"],
+        "refusing to overwrite",
+    );
+}
+
+#[test]
+fn choice_checks_tool_length_and_sdk_support_before_writing() {
+    let project = Project::new(r#"{"dependencies":{"@wand/sdk":"0.1.0-beta.10"}}"#);
+    project.rejected(&[&"x".repeat(58), "--view", "choice", "--no-install"], "57");
+    project.rejected(
+        &[
+            "meals",
+            "--view",
+            "choice",
+            "--mode",
+            "select",
+            "--no-install",
+        ],
+        "--view model",
+    );
+    let sdk = project.0.join("node_modules/@wand/sdk");
+    fs::create_dir_all(&sdk).unwrap();
+    fs::write(
+        sdk.join("package.json"),
+        r#"{"exports":{"./form":"./form.js"}}"#,
+    )
+    .unwrap();
+    project.rejected(&["meals", "--view", "choice"], "./choice");
+    assert!(!project.0.join("wand").exists() && !project.0.join("test").exists());
+    assert!(
+        project
+            .add(&[&"x".repeat(57), "--view", "choice", "--no-install"])
+            .status
+            .success()
+    );
+}
+
+#[test]
 fn model_modes_and_author_guidance_are_explicit_and_do_not_replace_user_files() {
     for (mode, select, edit) in [
         ("view", false, false),

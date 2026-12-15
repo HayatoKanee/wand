@@ -192,6 +192,10 @@ export async function verifyAdd(release, binary, dir, pnpm) {
     );
   }
   assert.match(add("form", "--view", "form"), /createFormApp\(formService\)/);
+  assert.match(
+    add("meals", "--view", "choice"),
+    /createMealsApp\(mealsService\)/,
+  );
   assert.equal(await readFile(pkg, "utf8"), saved);
   assert.deepEqual(await readFile(join(project, "pnpm-lock.yaml")), lock);
   assert.equal(await readFile(source, "utf8"), "export const version = 1;\n");
@@ -199,9 +203,15 @@ export async function verifyAdd(release, binary, dir, pnpm) {
     process.execPath,
     [
       "--test",
-      ...["orders", "returns", "design", "picker", "editor", "form"].map(
-        (name) => `test/wand/${name}.test.mjs`,
-      ),
+      ...[
+        "orders",
+        "returns",
+        "design",
+        "picker",
+        "editor",
+        "form",
+        "meals",
+      ].map((name) => `test/wand/${name}.test.mjs`),
     ],
     { cwd: project, stdio: "inherit" },
   );
@@ -224,6 +234,7 @@ export async function verifyAdd(release, binary, dir, pnpm) {
     join(project, "src/wand/picker.ts"),
     join(project, "src/wand/editor.ts"),
     join(project, "src/wand/form.ts"),
+    join(project, "src/wand/meals.ts"),
     entry,
   ]);
   const product = await import(pathToFileURL(entry).href);

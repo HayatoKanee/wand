@@ -6,7 +6,7 @@ Use `wand add` inside the TypeScript package that owns the service or routes. Fo
 
 ## Generate one feature
 
-The default is a read-only summary. For a 3D model, `--view model` starts with inspection. Add `--mode select` to save a part choice or `--mode edit` for a form on the selected part. Use `--view form` for a standalone draft. [Compare methods, generated files and handoff behavior](interactions.md)
+The default is a read-only summary. For one question use [`wand add meals --view choice`](interactions.md#save-one-choice). For a 3D model, `--view model` starts with inspection. Add `--mode select` to save a part choice or `--mode edit` for a form on the selected part. Use `--view form` for a standalone draft. [Compare methods, generated files and handoff behavior](interactions.md)
 
 Use Node 26 or 24. [Install Wand](installation.md) once or [build from source](../README.md#install-the-cli). Keep the matching SDK archive beside the executable. For a project with a local CLI, replace `wand` with `pnpm exec wand`.
 
@@ -84,7 +84,7 @@ const readOrders: SummaryReader = async (actor) => {
 
 Pass `readOrders` to `createOrdersApp`. Return a nonempty `summary` of up to 500 characters and optional `details` of up to 4,000 characters. Both fields can be seen by the assistant and person. Keep private service data out of them. The SDK includes the default view and accepts only these fields.
 
-For a choice or a write, use [typed tasks](tasks.md) or [custom actions](../packages/wand/src/action.ts). `registerWandApp` accepts any `defineApp` result. The generated read is a starting point.
+For a question with additional controls use [typed tasks](tasks.md). For other writes use [custom actions](../packages/wand/src/action.ts). `registerWandApp` accepts any `defineApp` result.
 
 ## Add another feature
 
@@ -111,6 +111,6 @@ Check the result with two test accounts. Open orders for the first, change the p
 
 - `wand add` defaults to `status`. `wand add order-status --dir apps/shop` creates `order-status` files and the `read_order_status` and `open_order_status` tools.
 - `--dry-run` shows the file and dependency plan without writing files or invoking the package manager. Repeating the command keeps identical files. Edited files block generation before the first write.
-- Wand keeps an existing SDK declaration by default. To install or upgrade from a specific build, pass `--sdk /path/to/wand-sdk-0.1.0-beta.10.tgz`. Use only trusted archives. The CLI checks the package name, version, MCP export and requested view export.
+- Wand keeps an existing SDK declaration by default. To install or upgrade from a specific build, pass `--sdk /path/to/wand-sdk-0.1.0-beta.11.tgz`. Use only trusted archives. The CLI checks the package name, version, MCP export and requested view export.
 - For a new dependency, the CLI copies the archive to `vendor/` and invokes pnpm or npm with lifecycle scripts disabled. It checks the package manager declaration, lockfiles and enclosing workspace. An unmarked standalone package defaults to pnpm. Review the manifest and lockfile changes. Include the referenced archive in your build inputs. If installation fails, the generated files remain available for a manual install.
 - With another package manager, run `wand add orders --no-install` and install the staged SDK using your project's dependency policy. A source-built CLI without a nearby SDK can generate just the module and test this way.

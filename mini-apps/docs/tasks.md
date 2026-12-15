@@ -46,6 +46,8 @@ A view returns a control or a list of controls. Options can be strings or object
 
 ## Ask for one choice
 
+For a single list of options use [`wand add meals --view choice`](interactions.md#save-one-choice). It generates the binding for the protocol below. Use `defineTask` directly to combine a choice with other controls or use your own state schema.
+
 Suppose a customer has two reservations. The assistant can read both times. Only the customer knows which one they mean. In the [pickup task](../examples/lunch/src/pickup/task.ts), `ask` names the action that saves this choice.
 
 ```ts

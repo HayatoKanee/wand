@@ -6,7 +6,7 @@ Use an existing service, disposable accounts and two synthetic records in an iso
 
 ## Get the candidate
 
-This is a source candidate for `0.1.0-beta.10`. Record the commit under test and use the same build for both deployments. With a trusted source checkout, start at the repository root. Use Rust 1.92 or newer, Node 26 or 24 and pnpm 12.8.1.
+This is a source candidate for `0.1.0-beta.11`. Record the commit under test and use the same build for both deployments. With a trusted source checkout, start at the repository root. Use Rust 1.92 or newer, Node 26 or 24 and pnpm 12.8.1.
 
 ```sh
 cd mini-apps

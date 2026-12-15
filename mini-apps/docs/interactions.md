@@ -1,8 +1,8 @@
-# Put a model or a form in chat
+# Put a choice, a model or a form in chat
 
 A person can rotate a lamp, point to its base and say “Make this half as thick.” The assistant needs the selected part and its current thickness. The person needs a way to see and choose that part. Both use the same saved design.
 
-If the decision fits a short list, start with [one saved choice](tasks.md#ask-for-one-choice). Use a model when the person needs to point at geometry, or a form when they need to correct several values. The model and form APIs below retain their own result schemas.
+If the decision fits a short list, start with [one saved choice](#save-one-choice). Use a model when the person needs to point at geometry, or a form when they need to correct several values.
 
 ## Start in an existing TypeScript package
 
@@ -11,6 +11,7 @@ Choose one of these commands. Each generates a feature, an app factory and a tes
 | The person wants to     | Run                                          | Product code                        |
 | ----------------------- | -------------------------------------------- | ----------------------------------- |
 | Check a status          | `wand add orders`                            | An authorized summary reader        |
+| Choose one item         | `wand add meals --view choice`               | `read` and `select`                 |
 | Rotate a model          | `wand add design --view model`               | `read` and `load`                   |
 | Save a part choice      | `wand add design --view model --mode select` | `read`, `load` and `select`         |
 | Edit a selected part    | `wand add design --view model --mode edit`   | `read`, `load`, `select` and `save` |
@@ -39,6 +40,29 @@ registerWandApp(server, app, resolveActor);
 ```
 
 Keep your existing initialization instructions and include `app.instructions` when constructing the server. A Node HTTP route can use [`createMcpHandlerForApp`](existing-projects.md#have-an-http-service). A native engine with its own stdio server can sit behind a TypeScript adapter that calls its existing API. `registerWandApp` accepts the TypeScript SDK's `McpServer`. It cannot patch an independent Rust process. Wand's portable Rust runner can serve the built-ins from saved data, but its embedded JavaScript cannot launch a process or fetch an external model.
+
+## Save one choice
+
+Run `wand add meals --view choice` and edit the question in [the generated feature](../crates/wand/templates/choice.ts.in). Use the default buttons for a short comparison or set `presentation: "menu"`. Add `mealsFeature(mealsService)` to an existing app, or register `createMealsApp(mealsService)` with your server. Check the binding with `node --test test/wand/meals.test.mjs`.
+
+Implement the two methods of [`ChoiceService`](../packages/wand/src/choice.ts). Both return the same state shape. The product service supplies the IDs and available options for the signed-in account.
+
+```ts
+const state = {
+  taskId, // UUID v4 from the service
+  revision: 0,
+  options: [
+    { value: "rice", label: "Rice", detail: "With vegetables" },
+    { value: "noodles", label: "Noodles" },
+  ],
+  selected: null,
+};
+```
+
+- `read(actor, { taskId })` starts a task if the ID is absent. Otherwise return that account's saved task. Use unique values, public labels and optional details. The view and assistant see these fields. Return an empty list and `selected: null` if nothing is available.
+- `select(actor, { taskId, revision, operationId, value })` checks ownership and permission. For a matching retry return the original receipt. Reject a reused ID with different input. For a new operation check the revision and offered value, then save the selection, advance the revision and record the receipt atomically.
+
+The person uses `select_meals` in the view. The assistant calls `open_meals` once, waits if the result says `needs_input`, then checks `read_meals({ taskId, expectedRevision })` when the person hands it back. If the answer changed, ask them to check it again. A saved choice records a preference. It cannot authorize a purchase. [Handoff results and text fallback](tasks.md#ask-for-one-choice)
 
 ## Add a view to an existing Wand app
 
